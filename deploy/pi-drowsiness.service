@@ -1,0 +1,14 @@
+[Unit]
+Description=Pi 졸음 경보 제어기
+
+[Service]
+Type=exec
+WorkingDirectory=%h/pi-drowsiness/pi-drowsiness/repo
+ExecStart=%h/pi-drowsiness/pi-drowsiness/repo/run
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=5
+KillMode=control-group
+
+[Install]
+WantedBy=default.target

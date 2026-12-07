@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+set -a
+. ./settings.env
+set +a
+exec ./build/controller "$@"
