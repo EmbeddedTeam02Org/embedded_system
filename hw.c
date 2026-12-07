@@ -15,10 +15,10 @@
 #include <sys/ioctl.h>
 #include <unistd.h>
 #include <wchar.h>
-#include "build/glyphs.h"
+
 
 static int lines = -1, spi = -1;
-static uint16_t pixels[240][320];
+
 static void fail(const char *what)
 {
     perror(what);
@@ -123,56 +123,31 @@ void board_open(void)
     command(0x29, NULL, 0);
     setlocale(LC_CTYPE, "C.UTF-8");
 }
-static void rect(int x, int y, int w, int h, uint16_t c)
+void present(uint16_t frame[240][320])
 {
-    for (int j = y; j < y + h; j++)
-        for (int i = x; i < x + w; i++) {
-            pixels[j][i] = htons(c);
+    static uint16_t previous[240][320];
+    static int initialized;
+    int top = 0, bottom = 239;
+    if (initialized) {
+        while (top <= bottom && !memcmp(frame[top], previous[top], sizeof frame[0])) {
+            top++;
         }
-}
-static void label(const char *s, int y, uint16_t color)
-{
-    int x = 16;
-    mbstate_t st = {0};
-    while (*s && x < 310) {
-        wchar_t c;
-        size_t n = mbrtowc(&c, s, MB_CUR_MAX, &st);
-        if (n == (size_t) -1 || n == (size_t) -2) {
-            break;
+        while (bottom >= top && !memcmp(frame[bottom], previous[bottom], sizeof frame[0])) {
+            bottom--;
         }
-        s += n;
-        for (size_t k = 0; k < sizeof(glyphs) / sizeof(*glyphs); k++) {
-            const struct glyph *g = &glyphs[k];
-            if (g->code != (unsigned)c) {
-                continue;
-            }
-            for (int j = 0; j < 32; j++)
-                for (int i = 0; i < 32 && x + i < 320; i++)
-                    if (g->rows[j] & (1u << i)) {
-                        pixels[y + j][x + i] = htons(color);
-                    }
-            x += g->width;
-            break;
+        if (top > bottom) {
+            return;
         }
     }
-}
-void screen(const char *title, const char *first, const char *second, const char *footer, int selected)
-{
-    memset(pixels, 0, sizeof pixels);
-    rect(0, 0, 320, 49, 0x1249);
-    label(title, 9, 0xffff);
-    if (selected == 0 || selected == 1) {
-        rect(0, 61 + selected * 59, 320, 50, 0x036c);
-    }
-    label(first, 71, 0xffff);
-    label(second, 130, 0xffff);
-    label(footer, 199, 0x9dfb);
-    const uint8_t col[] = {0, 0, 1, 63}, row[] = {0, 0, 0, 239};
-    command(0x2a, col, 4);
-    command(0x2b, row, 4);
+    const uint8_t column[] = {0, 0, 1, 63}, rows[] = {0, top, 0, bottom};
+    command(0x2a, column, 4);
+    command(0x2b, rows, 4);
     command(0x2c, NULL, 0);
-    send_bytes(pixels, sizeof pixels);
+    size_t bytes = (bottom - top + 1) * sizeof frame[0];
+    send_bytes(frame[top], bytes);
+    memcpy(previous[top], frame[top], bytes);
     pins(32, 32);
+    initialized = 1;
 }
 int remote_open(void)
 {

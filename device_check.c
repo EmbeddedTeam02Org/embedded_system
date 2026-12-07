@@ -1,4 +1,4 @@
-#include "menu.h"
+#include "hw.h"
 #include "process.h"
 #include <signal.h>
 #include <stdio.h>

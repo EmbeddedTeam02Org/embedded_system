@@ -37,9 +37,11 @@ def simulate(folder,commands):
         log.seek(0);return log.read()
 with tempfile.TemporaryDirectory() as folder:
     math=simulate(folder,["key 10","level 0","level 1","level 0","level 1","level 2",
-                          "key 11","key 10","result apple","answer",1.1])
+                          "key 11","key 10","key 5","key 5","key 10",
+                          "key 5","key 5","key 11","key 0","key 10","result apple","answer",1.1])
     assert math.count("play_request=warn")==1
-    assert "wrong math" in math and math.count("mission_solved=")==1 and "state=2 epoch=2" in math
+    assert "math_submit=55" in math and "math_submit=50" in math
+    assert math.count("wrong math")==3 and math.count("mission_solved=")==1 and "state=2 epoch=2" in math
     voice=simulate(folder,["key 14","key 10","key 14","key 10","key 10","level 2",
              "key 10","key 10","result apple","recorded","result silence","key 10",4.6,
              "recorded","correct","key 10","recorded","correct",1.1])

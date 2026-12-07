@@ -1,6 +1,6 @@
 # Pi 5 졸음 경보
 
-`make`로 빌드한 뒤 일반 사용자로 `./run`을 실행한다. 부팅 서비스와 수동 실행은 하나만 사용한다. 홈의 ↑↓로 시작 또는 설정을 선택하고 OK로 실행한다. 설정의 수학·음성 선택은 기본적으로 ~/.pi-drowsiness/mission에 저장한다. 감시 중 ←는 홈으로 복귀한다. 위험 미션은 정답으로 해제한다. 수학은 두 자리까지 입력하고 ←로 한 자리를 지운다. 음성은 화면의 단어를 확인한 뒤 OK를 눌러 3초 동안 말한다.
+`make`로 빌드한 뒤 일반 사용자로 `./run`을 실행한다. 부팅 서비스와 수동 실행은 하나만 사용한다. 홈 오른쪽 위의 작은 글씨는 현재 저장된 미션이다. 민트색 강조와 화살표가 있는 줄이 선택 항목이다. 홈의 ↑↓로 시작 또는 설정을 선택하고 OK로 실행한다. 설정의 수학·음성 선택은 기본적으로 ~/.pi-drowsiness/mission에 저장한다. 감시 중 ←는 홈으로 복귀한다. 위험 미션은 정답으로 해제한다. 수학은 두 자리까지 입력하고 ←로 한 자리를 지운다. 음성은 화면의 단어를 확인한 뒤 OK를 눌러 3초 동안 말한다.
 
 ## 빌드와 장치
 
@@ -15,7 +15,7 @@ Debian 13 arm64, GCC, make, Linux GPIO v2 및 spidev 헤더, Python 3, python3-p
 | `(set -a; . ./settings.env; timeout 20s "$VISION_PY" workers/vision.py)` | 카메라 추론. 프레임 순번, 센서·완료 시각(ms), 단계, 유효·감긴 시간(ms) |
 | `(set -a; . ./settings.env; python3 workers/voice.py)` | 지정 마이크 한 시도, recorded 및 로컬 전사 결과 |
 | `make check` | 가상 시간창 경계와 하드웨어 없는 C 상태 전이 회귀 시험 |
-| `./run --simulate` | 명시적 시험 입력. 표준입력 한 줄에 key 번호(0~9, OK=10, ←=11, →=12, ↑=13, ↓=14), level 0/1/2, recorded, result 단어, quit. 설정 격리는 STATE_DIRECTORY로 지정 |
+| `./run --simulate` | 명시적 시험 입력. 표준입력 한 줄에 key 번호(0~9, OK=10, ←=11, →=12, ↑=13, ↓=14), level 0/1/2, recorded, result 단어, quit. 기본 시험 설정 폴더는 ~/.pi-drowsiness-sim이며 STATE_DIRECTORY로 변경 |
 
 실기기 점검 명령은 앱을 중지한 뒤 실행한다. 카메라·입력·SPI·GPIO·오디오 접근에는 pi 사용자에게 이미 부여된 video/input/spi/gpio/audio 그룹을 쓴다. 실행 계정에 프로젝트 폴더 읽기와 설정 디렉터리 쓰기 권한이 필요하다. GPIO23에는 커널 gpio-ir 및 NEC 디코더가 필요하다. 화면은 Seengreat의 [2인치 LCD](https://seengreat.com/wiki/70/2inch-lcd-display) 초기화 값을 사용한다. SPI0 CE0, BCM22/25/24와 LED BCM17/27/26만 출력으로 요청한다.
 

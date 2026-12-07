@@ -1,6 +1,5 @@
 #define _GNU_SOURCE
 #include "hw.h"
-#include "menu.h"
 #include "process.h"
 #include <errno.h>
 #include <fcntl.h>
@@ -78,7 +77,7 @@ static void settings_init(void)
         if (!home) {
             exit(1);
         }
-        snprintf(fallback, sizeof fallback, "%s/.pi-drowsiness", home);
+        snprintf(fallback, sizeof fallback, "%s/.pi-drowsiness%s", home, sim ? "-sim" : "");
         dir = fallback;
     }
     if (mkdir(dir, 0700) < 0 && errno != EEXIST) {
@@ -218,7 +217,7 @@ static void transcript(const char *s)
         if (!strcmp(s + 7, word)) {
             solved();
         } else {
-            retry_voice("Try again");
+            retry_voice("다시 시도");
         }
     }
 }
@@ -264,11 +263,12 @@ static void key(int k)
             digits[len - 1] = 0;
         }
         if (k == OK) {
+            logmsg("math_submit=%s", digits);
             if (len && atoi(digits) == a * b) {
                 solved();
             } else {
                 digits[0] = 0;
-                message("Try again");
+                message("다시 시도");
                 logmsg("wrong math");
             }
         }
@@ -293,6 +293,7 @@ static void draw(void)
     }
     char first[80] = "", second[80] = "";
     const char *title = "", *foot = notice;
+    enum Theme theme = NEUTRAL;
     switch (state) {
     case HOME:
     case SETTINGS:
@@ -305,29 +306,35 @@ static void draw(void)
     case WATCH:
         title = voice_mode ? "감시   /   음성" : "감시   /   수학";
         snprintf(first, sizeof first, "%s", !vision.pid ? "Camera error" : !last_frame ? "Camera ..." : level == -2 ? "얼굴 없음" : level == -1 ? "관측 중" : level == 0 ? "정상" : "주의");
-        foot = "←  홈";
+        theme = level == 0 ? CALM : level == 1 ? CAUTION : NEUTRAL;
+        if (!*foot) {
+            foot = "←  홈";
+        }
         break;
     case MATH:
-        title = "위험   /   수학";
+        theme = ALERT;
+        title = "수학 미션";
         snprintf(first, sizeof first, "%d  ×  %d  =  ?", a, b);
-        snprintf(second, sizeof second, ">   %s", digits);
+        snprintf(second, sizeof second, "답    %s", digits[0] ? digits : "_");
         if (!*foot) {
-            foot = "←  지움     OK";
+            foot = "←  지움       OK  제출";
         }
         break;
     case VOICE:
     case RECORD:
     case RECOGNIZE:
-        title = "위험   /   음성";
-        snprintf(first, sizeof first, "Say   %s", word);
-        snprintf(second, sizeof second, "%s", state == VOICE ? "OK   녹음" : state == RECORD ? "녹음 중" : "Whisper ...");
+        theme = ALERT;
+        title = "음성 미션";
+        snprintf(first, sizeof first, "%s", word);
+        snprintf(second, sizeof second, "%s", state == VOICE ? "OK   녹음 시작" : state == RECORD ? "녹음 중" : "음성 인식 중");
         break;
     case SUCCESS:
+        theme = CALM;
         title = "정답";
         snprintf(first, sizeof first, "감시 시작");
         break;
     }
-    screen(title, first, second, foot, -1);
+    screen(title, first, second, foot, theme);
 }
 static void tick(void)
 {
