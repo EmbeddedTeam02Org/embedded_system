@@ -1,3 +1,4 @@
+#include "../lcd/lcd_controller.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -41,6 +42,11 @@ int main(int argc, char *argv[])
 
         perror("Math controller init failed");
 
+        return EXIT_FAILURE;
+    }
+
+    if (lcd_init(true) < 0) {
+        math_controller_close();
         return EXIT_FAILURE;
     }
 
@@ -93,8 +99,10 @@ int main(int argc, char *argv[])
     }
 
     /* 자원 해제 */
+
     math_controller_close();
     display_close();
+    lcd_close();
 
     return exit_code;
 }

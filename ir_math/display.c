@@ -2,93 +2,86 @@
 #include "display.h"
 
 #include <stdio.h>
+#include <stdbool.h>
+
+#include "../lcd/lcd_controller.h"
+
+static bool wrong_answer = false;
 
 
-/* ========================================
- * 출력 장치 관리
- * ======================================== */
-
+/*
+ * LCD 초기화 및 종료는
+ * 상위 main에서 담당한다.
+ */
 void display_init(void)
 {
-    printf("=== IR Math Quiz ===\n");
-    fflush(stdout);
+    wrong_answer = false;
 }
 
 
 void display_close(void)
 {
-    printf("\nDisplay closed.\n");
-    fflush(stdout);
+    wrong_answer = false;
 }
 
 
 void display_clear(void)
 {
-    printf("\033[2J\033[H");
-    fflush(stdout);
+    lcd_clear();
 }
 
-
-/* ========================================
- * 문제 출력
- * ======================================== */
 
 void display_problem(const MathProblem *problem)
 {
-    printf("\n------------------------\n");
+    char text[64];
 
-    printf("Problem: %d %c %d = ?\n",
-           problem->operand1,
-           problem->quiz_operator,
-           problem->operand2);
+    snprintf(
+        text,
+        sizeof(text),
+        "%d %c %d = ?",
+        problem->operand1,
+        problem->quiz_operator,
+        problem->operand2
+    );
 
-    fflush(stdout);
+    printf("Problem: %s\n", text);
+
+    lcd_show_math(text);
 }
 
 
-/* ========================================
- * 입력 상태 출력
- * ======================================== */
-
 void display_wait(void)
 {
+    if (wrong_answer)
+        printf("Wrong! Try again.\n");
+
     printf("Press OK to start.\n");
-    fflush(stdout);
 }
 
 
 void display_input_start(void)
 {
-    printf("Input started.\n");
+    wrong_answer = false;
 
-    display_input("");
+    lcd_show_input("");
 }
 
 
 void display_input(const char *input)
 {
-    printf("\rAnswer: %-10s", input);
-    fflush(stdout);
+    lcd_show_input(input);
 }
 
 
-/* ========================================
- * 결과 출력
- * ======================================== */
-
 void display_submitted(int answer)
 {
-    printf("\nSubmitted: %d\n", answer);
-    fflush(stdout);
+    printf("Submitted: %d\n", answer);
 }
 
 
 void display_result(bool correct)
 {
-    if (correct)
-        printf("Correct!\n");
-    else
-        printf("Wrong! Try again.\n");
+    wrong_answer = !correct;
 
-    fflush(stdout);
+    lcd_show_result(correct);
 }
