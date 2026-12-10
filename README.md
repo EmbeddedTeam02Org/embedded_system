@@ -4,7 +4,19 @@
 
 ## 빌드와 장치
 
-Debian 13 arm64, GCC, make, Linux GPIO v2 및 spidev 헤더, Python 3, python3-pil, fonts-noto-cjk가 빌드에 필요하다. make는 한글 글리프와 PCM 경고음을 생성하고 로컬 snapshot/psm에서 얼굴 모델을 복원해 SHA-256을 대조한다. 통합 브랜치만 새로 복사할 때는 references/team.bundle의 psm 브랜치를 snapshot/psm으로 가져온다. 실행에는 alsa-utils, python3-numpy, Picamera2와 MediaPipe를 함께 import할 수 있는 Python, whisper-cli와 모델이 필요하다. settings.env에 이 Pi에서 사용한 경로와 임곗값을 명시했다. 모델 로드와 추론은 로컬이다. 시스템 설정을 변경하지 않고 개별 ALSA 카드 ID를 지정한다.
+Pi 5, Debian 13 arm64 기준 빌드 패키지는 build-essential, linux-libc-dev, python3, python3-pil, fonts-noto-cjk다. fonts-noto-cjk-extra가 있으면 기존 Medium.ttc를 사용하고 기본 패키지만 있으면 Regular.ttc를 선택한다. 다른 한글 폰트는 빌드할 때 LCD_FONT와 LCD_FONT_INDEX로 지정할 수 있다.
+
+새 클론에서 해당 브랜치를 체크아웃한 뒤 프로젝트 루트에서 다음을 실행한다.
+
+```sh
+make -j2
+make check
+./run
+```
+
+팀 psm의 모델 원본을 assets/face_landmarker.task에 포함했다. make는 models/로 복원하고 SHA-256 64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff를 검사한다. 빌드·시험에는 다른 브랜치, 카메라, 음성 모델이 필요하지 않다. 실기기 실행에는 alsa-utils, Picamera2와 MediaPipe를 함께 import할 수 있는 Python, whisper-cli 및 모델이 필요하다. 마이크 비교 도구는 python3-numpy도 쓴다.
+
+settings.env의 기본값은 검증한 Pi의 값이다. 실행 전에 VISION_PY, FACE_MODEL, WHISPER_ROOT 또는 WHISPER_CLI와 WHISPER_MODEL_PATH, MIC, SPEAKER를 환경변수로 지정할 수 있다. 예를 들어 `VISION_PY=/opt/vision/bin/python WHISPER_ROOT=/opt/whisper.cpp ./run`으로 실행한다.
 
 | 명령 | 기능 |
 |---|---|
@@ -12,8 +24,8 @@ Debian 13 arm64, GCC, make, Linux GPIO v2 및 spidev 헤더, Python 3, python3-p
 | `./build/check keys` | LCD 홈·설정 이동, IR 마지막 입력 확인. ←는 홈 |
 | `./build/check led` | LCD 색 이름과 각 LED를 4초씩 대조 |
 | `./build/check audio` | OK로 A 한 번·B 두 번, 두 번째 OK로 두 USB 입력을 동시에 5초 녹음·비교 |
-| `(set -a; . ./settings.env; timeout 20s "$VISION_PY" workers/vision.py)` | 카메라 추론. 프레임 순번, 센서·완료 시각(ms), 단계, 유효·감긴 시간(ms) |
-| `(set -a; . ./settings.env; python3 workers/voice.py)` | 지정 마이크 한 시도, recorded 및 로컬 전사 결과 |
+| `(set -a; . ./settings.env; timeout 20s "$VISION_PY" workers/vision.py)` | 카메라 추론. 프레임 순번, 센서·완료 시각(ms), 얼굴 유무(0/1), 좌·우 eyeBlink 점수 |
+| `(set -a; . ./settings.env; ./build/voice)` | 지정 마이크 한 시도, recording, recorded 및 로컬 전사 결과 |
 | `make check` | 가상 시간창 경계와 하드웨어 없는 C 상태 전이 회귀 시험 |
 | `./run --simulate` | 명시적 시험 입력. 표준입력 한 줄에 key 번호(0~9, OK=10, ←=11, →=12, ↑=13, ↓=14), level 0/1/2, recorded, result 단어, quit. 기본 시험 설정 폴더는 ~/.pi-drowsiness-sim이며 STATE_DIRECTORY로 변경 |
 
@@ -23,10 +35,10 @@ Debian 13 arm64, GCC, make, Linux GPIO v2 및 spidev 헤더, Python 3, python3-p
 
 C가 GPIO23 커널 수신기의 LIRC scancode 모드를 사용한다. NEC repeat 플래그로 길게 누름을 거르고 별개 프레임은 같은 숫자도 연속 허용한다. psm의 키 표·숫자 편집과 곱셈, tjsdn의 FaceLandmarker blendshape 옵션과 speakerController의 소유 PID 종료, geunho의 arecord/whisper-cli 호출을 현재 배선에 맞게 통합했다. 스피커 경보는 쉘 반복 대신 명시한 PCM 장치로 짧은 WAV를 재생한다. 부저와 TTS는 쓰지 않는다.
 
-영상 worker는 epoch마다 새 프로세스와 파이프를 갖는다. Picamera2 BGR888 배열의 실제 바이트 순서는 RGB다. SensorTimestamp와 CLOCK_BOOTTIME으로 유효 프레임 시간 및 결과 신선도를 비교한다. 유효한 인접 프레임의 앞쪽 상태를 구간에 적용하며 경계를 잘라 합산한다. 양쪽 blink 점수 0.35, 10초 창, 유효 관측 최소 5초, 최대 프레임 간격과 신선도 500ms. 주의 30%, 위험 60%. 새 추론만 계산하며 미감지·멈춤은 정상등을 끈다.
+영상 Python은 Picamera2 BGR888(배열 순서 RGB)와 Face Landmarker VIDEO 추론을 맡는다. 프레임마다 순번, 센서 시각과 추론 완료 시각(CLOCK_BOOTTIME ms), 얼굴 여부와 양쪽 눈 점수를 파이프로 보낸다. C의 detection.c가 10초 이동 창 안의 유효 구간과 양쪽 눈이 0.35 이상 감겼던 시간을 합산한다. 500ms를 초과한 간격과 얼굴 누락은 제외하고, 유효 5초 이후 30%/60%로 주의·위험을 판정한다. 첫 미감지 프레임도 LCD를 갱신한다.
 
-녹음·추론은 시도마다 전용 자식 그룹과 파이프를 새로 만들며 정답을 worker에 전하지 않는다. C는 녹음 중 빨간 LED 점멸을 계속한다. recorded, 오류, 타임아웃에 스피커를 복구한다. 일치한 단어만 성공시킨다. SIGTERM/Ctrl-C 시 자식 그룹, 오디오, 카메라, LED와 LCD 백라이트를 정리한다.
+위험 진입 시 제어기는 경보 재생·LED·화면을 먼저 처리하고 영상 그룹에 종료를 요청한다. 이벤트 루프에서 비차단 회수하고 500ms 뒤에도 남으면 종료를 강제한다. 성공 후 새 파이프·새 관측 창으로 시작한다. 한 번의 음성 시도는 별도 C 프로세스와 전용 파이프를 사용한다. 녹음 첫 20ms가 실제 도착해 보존된 뒤 LCD에 녹음 중을 표시한다. 녹음 종료 신호에서 C 제어기가 경보를 복구한다. worker는 DC 성분을 뺀 20ms 블록 RMS로 무음을 거르고 익명 WAV를 로컬 whisper-cli에 전달한다. 상태 전이와 정답 비교는 제어기에서만 수행한다. 녹음·인식 타임아웃, 오류, 자식 그룹 정리를 지원한다.
 
 ## 자동 시작
 
-이 Pi의 프로젝트 경로용 사용자 단위는 deploy/pi-drowsiness.service에 있다. `systemctl --user enable --now "$PWD/deploy/pi-drowsiness.service"`로 등록한다. 자동 로그인 뒤 홈을 표시한다. `systemctl --user stop pi-drowsiness`와 `systemctl --user start pi-drowsiness`로 제어하고 `journalctl -b _SYSTEMD_USER_UNIT=pi-drowsiness.service`로 본다. LCD에서 선택한 미션은 재시작해도 유지된다. 실측 결과와 남은 검증은 상위 폴더 results/REPORT.md를 본다.
+이 Pi의 프로젝트 경로용 사용자 단위는 deploy/pi-drowsiness.service에 있다. `systemctl --user enable --now "$PWD/deploy/pi-drowsiness.service"`로 등록한다. 자동 로그인 뒤 홈을 표시한다. `systemctl --user stop pi-drowsiness`와 `systemctl --user start pi-drowsiness`로 제어하고 `journalctl -b _SYSTEMD_USER_UNIT=pi-drowsiness.service`로 본다. LCD에서 선택한 미션은 재시작해도 유지된다. 실측 결과와 남은 검증은 저장소 내 [Pi 검증 기록](results/REPORT.md)를 본다.

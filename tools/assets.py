@@ -1,5 +1,6 @@
 from pathlib import Path
 from PIL import Image, ImageFont, ImageDraw
+import os
 import math
 import struct
 import wave
@@ -9,10 +10,16 @@ out.mkdir(exist_ok=True)
 # Rasterize only characters used in the LCD copy, using Noto's Korean face.
 source = "".join(Path(p).read_text() for p in ("ui.c", "controller.c", "device_check.c"))
 chars = sorted(set(chr(n) for n in range(32, 127)) | {c for c in source if ord(c) > 127})
+font_dir = Path("/usr/share/fonts/opentype/noto")
+font_file = os.getenv("LCD_FONT") or next((p for p in
+    (font_dir/"NotoSansCJK-Medium.ttc", font_dir/"NotoSansCJK-Regular.ttc") if p.exists()), None)
+if not font_file:
+    raise SystemExit("Install fonts-noto-cjk or set LCD_FONT to a Korean font.")
+font_index = int(os.getenv("LCD_FONT_INDEX", "1" if str(font_file).endswith(".ttc") else "0"))
 with (out/"glyphs.h").open("w") as f:
     print("struct glyph {unsigned code, width, rows[32];};", file=f)
     for table, size, baseline in (("caption", 16, 18), ("body", 24, 26), ("headline", 30, 29)):
-        font = ImageFont.truetype("/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc", size, index=1)
+        font = ImageFont.truetype(str(font_file), size, index=font_index)
         print(f"static const struct glyph {table}[] = {{", file=f)
         for char in chars:
             im = Image.new("1", (32, 32))

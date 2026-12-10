@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include "hw.h"
+#include "detection.h"
 #include "process.h"
 #include <errno.h>
 #include <fcntl.h>
@@ -17,7 +18,8 @@
 
 typedef enum { HOME, SETTINGS, WATCH, MATH, VOICE, RECORD, RECOGNIZE, SUCCESS } State;
 static State state = HOME;
-static int choice, voice_mode, level = -2, epoch, mission, attempt, a, b, last_led = -1, seq;
+static int choice, voice_mode, level = -2, epoch, mission, attempt, a, b, last_led = -1;
+static long seq;
 static char digits[3], notice[48], setting[600];
 static const char *word;
 static bool dirty = true, sim = false;
@@ -26,6 +28,9 @@ static long first_done, first_seq;
 static volatile sig_atomic_t running = 1;
 static Child vision = NO_CHILD, speech = NO_CHILD, player = NO_CHILD;
 static int ir = -1;
+static Detection detection;
+static long retire_at;
+static bool recording_ready;
 static long now(void)
 {
     struct timespec t;
@@ -51,6 +56,7 @@ static void cleanup(void)
     finish(&player);
     finish(&speech);
     finish(&vision);
+    detection_destroy(&detection);
     if (ir >= 0) {
         close(ir);
     }
@@ -131,6 +137,8 @@ static void play(bool alarm)
 static void watch(void)
 {
     finish(&vision);
+    detection_reset(&detection);
+    retire_at = 0;
     seq = 0;
     last_frame = first_done = first_seq = 0;
     level = -2;
@@ -166,27 +174,18 @@ static void danger(void)
     }
     play(true);
 }
-static void observation(const char *line)
+static void apply_level(int lv, int valid, int closed, long stamp, long done, long t)
 {
-    int n, lv, valid, closed;
-    long stamp, done;
-    if (state != WATCH || sscanf(line, "%d %ld %ld %d %d %d", &n, &stamp, &done, &lv, &valid, &closed) != 6) {
-        return;
-    }
-    long t = now();
-    if (n <= seq || stamp <= last_frame || done < stamp || stamp > t || t - stamp > fresh) {
-        return;
-    }
-    seq = n;
+    bool first = last_frame == 0;
     last_frame = stamp;
     if (!first_done) {
         first_done = done;
-        first_seq = n;
+        first_seq = seq;
     }
-    if (n % 50 == 0 && done > first_done) {
-        logmsg("fps=%.2f frame=%d level=%d valid_ms=%d closed_ms=%d", 1000.*(n - first_seq) / (done - first_done), n, lv, valid, closed);
+    if (seq % 50 == 0 && done > first_done) {
+        logmsg("fps=%.2f frame=%ld level=%d valid_ms=%d closed_ms=%d", 1000.*(seq - first_seq) / (done - first_done), seq, lv, valid, closed);
     }
-    if (level == lv) {
+    if (!first && level == lv) {
         return;
     }
     level = lv;
@@ -200,6 +199,19 @@ static void observation(const char *line)
         play(false);
     }
 }
+static void observation(const char *line)
+{
+    Frame f;
+    char extra;
+    long received = now();
+    if (state != WATCH || sscanf(line, "%ld %ld %ld %d %lf %lf %c",
+                                 &f.seq, &f.stamp, &f.done, &f.face, &f.left, &f.right, &extra) != 6 ||
+            !detection_update(&detection, f, received)) {
+        return;
+    }
+    seq = f.seq;
+    apply_level(detection.level, detection.valid_ms, detection.closed_ms, f.stamp, f.done, received);
+}
 static void retry_voice(const char *why)
 {
     set_state(VOICE);
@@ -208,7 +220,14 @@ static void retry_voice(const char *why)
 }
 static void transcript(const char *s)
 {
-    if (state == RECORD && !strcmp(s, "recorded")) {
+    if ((state == RECORD || state == RECOGNIZE) && now() >= deadline) {
+        return;
+    }
+    if (state == RECORD && !strcmp(s, "recording")) {
+        recording_ready = true;
+        dirty = true;
+        logmsg("capture_ready attempt=%d", attempt);
+    } else if (state == RECORD && recording_ready && !strcmp(s, "recorded")) {
         set_state(RECOGNIZE);
         deadline = now() + 16000;
         play(true);
@@ -277,9 +296,10 @@ static void key(int k)
         finish(&speech);
         finish(&player);
         attempt++;
+        recording_ready = false;
         set_state(RECORD);
         deadline = now() + 4500;
-        char *args[] = {"/usr/bin/python3", "workers/voice.py", NULL};
+        char *args[] = {"build/voice", NULL};
         if (!sim && launch(&speech, args, 1) < 0) {
             retry_voice("Mic error");
         }
@@ -326,7 +346,7 @@ static void draw(void)
         theme = ALERT;
         title = "음성 미션";
         snprintf(first, sizeof first, "%s", word);
-        snprintf(second, sizeof second, "%s", state == VOICE ? "OK   녹음 시작" : state == RECORD ? "녹음 중" : "음성 인식 중");
+        snprintf(second, sizeof second, "%s", state == VOICE ? "OK   녹음 시작" : state == RECORD ? (recording_ready ? "녹음 중" : "마이크 준비 중") : "음성 인식 중");
         break;
     case SUCCESS:
         theme = CALM;
@@ -335,6 +355,7 @@ static void draw(void)
         break;
     }
     screen(title, first, second, foot, theme);
+    logmsg("lcd=%s / %s", first, second);
 }
 static void tick(void)
 {
@@ -365,7 +386,7 @@ static void tick(void)
     }
     int lights = 0;
     if (alarm) {
-        lights = (t / 125) % 2 ? 4 : 0;
+        lights = (!retire_at && vision.pid) || (t / 125) % 2 ? 4 : 0;
     } else if (state == WATCH && level == 0) {
         lights = 1;
     } else if (state == WATCH && level == 1) {
@@ -380,6 +401,19 @@ static void tick(void)
     if (dirty) {
         draw();
     }
+    // Deliver alarm, GPIO and LCD first. Reap the old camera outside the transition.
+    if (alarm && vision.pid) {
+        if (!retire_at) {
+            kill(-vision.pid, SIGTERM);
+            retire_at = now() + 500;
+            logmsg("vision_stop pid=%d", vision.pid);
+        } else if (t >= retire_at) {
+            kill(-vision.pid, SIGKILL);
+        }
+        if (reap(&vision)) {
+            logmsg("vision_stopped");
+        }
+    }
 }
 static void simulation(const char *line)
 {
@@ -387,10 +421,11 @@ static void simulation(const char *line)
     if (sscanf(line, "key %d", &k) == 1) {
         key(k);
     } else if (sscanf(line, "level %d", &lv) == 1) {
-        char buf[100];
-        long t = now();
-        snprintf(buf, sizeof buf, "%d %ld %ld %d 10000 6000", seq + 1, t, t, lv);
-        observation(buf);
+        if (state == WATCH) {
+            long t = now();
+            seq++;
+            apply_level(lv, 10000, 6000, t, t, t);
+        }
     } else if (!strcmp(line, "answer") && state == MATH) {
         snprintf(digits, sizeof digits, "%d", a * b);
         key(OK);
@@ -415,7 +450,12 @@ int main(int argc, char **argv)
     signal(SIGPIPE, SIG_IGN);
     settings_init();
     srand((unsigned)(now()^getpid()));
-    fresh = atoi(getenv("FRESH_MS"));
+    DetectionConfig cfg;
+    if (!detection_config_from_env(&cfg) || !detection_init(&detection, cfg)) {
+        fprintf(stderr, "Invalid detection settings; start via ./run\n");
+        return 1;
+    }
+    fresh = cfg.max_gap_ms;
     if (!sim) {
         if (!getenv("MIC") || !getenv("SPEAKER")) {
             fprintf(stderr, "Set MIC and SPEAKER in settings.env\n");
@@ -433,7 +473,7 @@ int main(int argc, char **argv)
     logmsg("home mode=%s", voice_mode ? "voice" : "math");
     while (running) {
         tick();
-        struct pollfd fds[] = {{sim ? 0 : ir, POLLIN, 0}, {vision.fd, POLLIN, 0}, {speech.fd, POLLIN, 0}};
+        struct pollfd fds[] = {{sim ? 0 : ir, POLLIN, 0}, {state == WATCH ? vision.fd : -1, POLLIN, 0}, {speech.fd, POLLIN, 0}};
         if (poll(fds, 3, 20) < 0) {
             if (errno == EINTR) {
                 continue;
@@ -453,7 +493,7 @@ int main(int argc, char **argv)
                 key(remote_key(ir));
             }
         }
-        if (vision.fd >= 0 && fds[1].fd == vision.fd && fds[1].revents && read_lines(&vision, observation)) {
+        if (vision.fd >= 0 && fds[1].fd == vision.fd && fds[1].revents && read_lines(&vision, observation) && state == WATCH) {
             finish(&vision);
             level = -2;
             dirty = true;
