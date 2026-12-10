@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1240" height="542" viewBox="0 0 1240 542" role="img" xml:lang="ko" aria-labelledby="title desc">
   <title id="title">전체 시스템 구성</title>
-  <desc id="desc">Raspberry Pi 5에서 Python 영상 프로세스는 MediaPipe로 좌우 눈 감김을 추정한다. C 음성 프로세스는 자식 프로세스 whisper-cli에 WAV 파일을 전달하고 인식한 단어를 돌려받는다. C 제어기는 두 프로세스의 결과를 받아 출력 장치를 구동한다.</desc>
+  <desc id="desc">Raspberry Pi 5에서 Python 영상 프로세스는 MediaPipe로 좌우 눈 감김을 추정한다. C 음성 프로세스는 마이크 녹음과 무음 검사를 담당한다. 자식인 C++ 음성 인식 프로세스(whisper.cpp의 whisper-cli)는 WAV 파일을 받아 영어 단어를 전사한다. C 제어기는 영상·음성 프로세스의 결과를 받아 출력 장치를 구동한다.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" orient="auto" markerUnits="userSpaceOnUse">
       <path d="M0 0 10 5 0 10z" fill="#006c69"/>
@@ -65,11 +65,13 @@
     <text class="node" x="635" y="225">C 음성 프로세스</text>
     <text class="detail" x="635" y="259">마이크 녹음</text>
     <text class="detail" x="635" y="285">무음 검사</text>
-    <rect class="child" x="868" y="165" width="162" height="136" rx="6"/>
-    <text class="node" x="949" y="197">whisper.cpp</text>
-    <text class="detail" x="949" y="221">· 영어 음성 인식</text>
-    <text class="detail" x="949" y="261">whisper-cli</text>
-    <text class="detail" x="949" y="285">C가 실행한 자식</text>
+    <rect class="child" x="868" y="112" width="162" height="189" rx="6"/>
+    <text class="node" x="949" y="143">C++ 음성 인식
+      <tspan x="949" y="171">프로세스</tspan></text>
+    <text class="detail" x="949" y="203">whisper.cpp ·
+      <tspan x="949" y="227">whisper-cli로</tspan>
+      <tspan x="949" y="251">영어 단어 전사</tspan></text>
+    <text class="detail" x="949" y="284">C가 실행한 자식</text>
     <path class="flow" d="M724 228 H865"/>
     <text class="link" x="795" y="216">녹음 파일(WAV)</text>
     <path class="return" d="M867 278 H726"/>
