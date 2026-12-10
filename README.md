@@ -21,6 +21,7 @@ settings.env의 기본값은 검증한 Pi의 값이다. 실행 전에 VISION_PY,
 | 명령 | 기능 |
 |---|---|
 | `make && ./run` | 실기기 제어기 |
+| `./run --check-watch` | 실기기 점검용. 저장한 미션으로 감시부터 시작하며 카메라·판정·미션·리모컨은 일반 실행과 동일 |
 | `./build/check keys` | LCD 홈·설정 이동, IR 마지막 입력 확인. ←는 홈 |
 | `./build/check led` | LCD 색 이름과 각 LED를 4초씩 대조 |
 | `./build/check audio` | OK로 A 한 번·B 두 번, 두 번째 OK로 두 USB 입력을 동시에 5초 녹음·비교 |
@@ -42,3 +43,7 @@ C가 GPIO23 커널 수신기의 LIRC scancode 모드를 사용한다. NEC repeat
 ## 자동 시작
 
 이 Pi의 프로젝트 경로용 사용자 단위는 deploy/pi-drowsiness.service에 있다. `systemctl --user enable --now "$PWD/deploy/pi-drowsiness.service"`로 등록한다. 자동 로그인 뒤 홈을 표시한다. `systemctl --user stop pi-drowsiness`와 `systemctl --user start pi-drowsiness`로 제어하고 `journalctl -b _SYSTEMD_USER_UNIT=pi-drowsiness.service`로 본다. LCD에서 선택한 미션은 재시작해도 유지된다. 실측 결과와 남은 검증은 저장소 내 [Pi 검증 기록](results/REPORT.md)를 본다.
+
+설치 폴더를 옮긴 경우 사용자 서비스의 WorkingDirectory와 ExecStart를 새 절대경로로 맞춘다. 환경변수 덮어쓰기는 같은 서비스의 Environment 항목에도 적용된다.
+
+실물 지연 시험은 다른 마이크 사용 프로세스를 닫고 `./run --check-watch 2>live.log`로 기록한다. 별도 터미널에서 `(set -a; . ./settings.env; python3 tools/sound_probe.py --controller-log live.log)`를 위험 판정 전에 실행한다. 로그는 매 시험 새 파일을 쓴다. 550/900 Hz 검출 시각과 C의 level 전이·play_request 시각을 비교한다. 위험음 검출 또는 최초 요청 뒤 600ms가 지나면 측정기가 마이크를 반납한다. 파이프라인 지연과 20ms 분석 블록을 포함한 근사치다.

@@ -442,7 +442,8 @@ static void simulation(const char *line)
 int main(int argc, char **argv)
 {
     sim = argc == 2 && !strcmp(argv[1], "--simulate");
-    if (argc > 1 && !sim) {
+    bool check_watch = argc == 2 && !strcmp(argv[1], "--check-watch");
+    if (argc > 1 && !sim && !check_watch) {
         return 2;
     }
     signal(SIGINT, stop);
@@ -471,6 +472,7 @@ int main(int argc, char **argv)
         fcntl(0, F_SETFL, O_NONBLOCK);
     }
     logmsg("home mode=%s", voice_mode ? "voice" : "math");
+    if (check_watch) watch();
     while (running) {
         tick();
         struct pollfd fds[] = {{sim ? 0 : ir, POLLIN, 0}, {state == WATCH ? vision.fd : -1, POLLIN, 0}, {speech.fd, POLLIN, 0}};
