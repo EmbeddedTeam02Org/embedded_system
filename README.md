@@ -12,7 +12,7 @@
 
 ## 시스템 구성
 
-![Raspberry Pi 5 안에서 Python 영상 프로세스의 MediaPipe가 좌우 눈 감김을 추정합니다. C 음성 프로세스는 자식 whisper-cli에 녹음 파일(WAV)을 전달하고 인식한 단어를 돌려받습니다. 눈 점수는 영상 프로세스에서, 녹음 상태와 인식 결과는 음성 프로세스에서 각각 C 제어기로 전달됩니다.](https://raw.githubusercontent.com/EmbeddedTeam02Org/embedded_system/0cd7b4b17772eaad9a43419082aeeaea3fdc4d2f/docs/figures/system.png)
+![Raspberry Pi 5 안에서 Python 영상 프로세스의 MediaPipe가 좌우 눈 감김을 추정합니다. C 음성 프로세스는 녹음과 무음 검사를 맡고, 자식인 C++ 음성 인식 프로세스(whisper-cli)는 WAV 파일을 영어 단어로 전사합니다. 눈 점수는 영상 프로세스에서, 녹음 상태와 인식 결과는 음성 프로세스에서 각각 C 제어기로 전달됩니다.](https://raw.githubusercontent.com/EmbeddedTeam02Org/embedded_system/412745f8fb7ba459f96f2aa258c5016430dd46b9/docs/figures/system.png)
 
 **그림 1. 두 온디바이스 AI와 C 제어기.** 영상 경로에서는 MediaPipe Face Landmarker가 좌우 눈 감김 점수를 구합니다. 음성 경로에서는 C 음성 프로세스가 whisper.cpp의 `whisper-cli`를 자식으로 실행해 영어 단어를 인식합니다. C 제어기는 두 프로세스의 파이프에서 각각 눈 점수와 녹음 상태·인식 결과를 받아 LCD·LED·스피커를 제어합니다. [구조도 원본](docs/figures/system.svg)
 
