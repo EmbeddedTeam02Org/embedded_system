@@ -42,6 +42,8 @@ while True: time.sleep(1)
             text=wait_for("vision_stopped")
             assert text.index("fixture display=Camera ...") < text.index("fixture display=얼굴 없음")
             danger=text.index("play_request=danger")
+            warning=text.index("play_request=warn")
+            assert warning < text.index("fixture led=2",warning) < text.index("fixture display=주의",warning) < danger
             assert danger < text.index("fixture led=4",danger) < text.index("vision_stop pid=")
             assert text.index("lcd=",text.index("fixture led=4",danger)) < text.index("vision_stop pid=")
             camera_pid=int(text.split("vision_stop pid=")[1].splitlines()[0])

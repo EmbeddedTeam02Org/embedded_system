@@ -29,7 +29,9 @@ static volatile sig_atomic_t running = 1;
 static Child vision = NO_CHILD, speech = NO_CHILD, player = NO_CHILD;
 static int ir = -1;
 static Detection detection;
-static long retire_at;
+static long retire_at, caution_since;
+static bool danger_pending;
+enum { CAUTION_MIN_MS = 1000 };
 static bool recording_ready;
 static long now(void)
 {
@@ -144,6 +146,8 @@ static void watch(void)
     level = -2;
     epoch++;
     last_warn = -10000;
+    caution_since = 0;
+    danger_pending = false;
     set_state(WATCH);
     char *args[] = {getenv("VISION_PY"), "workers/vision.py", NULL};
     if (!sim && launch(&vision, args, 1) < 0) {
@@ -185,18 +189,24 @@ static void apply_level(int lv, int valid, int closed, long stamp, long done, lo
     if (seq % 50 == 0 && done > first_done) {
         logmsg("fps=%.2f frame=%ld level=%d valid_ms=%d closed_ms=%d", 1000.*(seq - first_seq) / (done - first_done), seq, lv, valid, closed);
     }
-    if (!first && level == lv) {
+    if (danger_pending || (!first && level == lv)) {
         return;
     }
+    int previous = level;
     level = lv;
     dirty = true;
     logmsg("level=%d frame_ms=%ld inference_ms=%ld c_ms=%ld valid_ms=%d closed_ms=%d", lv, stamp, done, t, valid, closed);
     if (lv == 2) {
-        danger();
+        // Keep a confirmed risk latched while its warning is presented.
+        danger_pending = true;
+        level = 1;
     }
-    if (lv == 1 && t - last_warn >= 5000) {
-        last_warn = t;
-        play(false);
+    if (level == 1 && previous != 1) {
+        caution_since = t;
+        if (danger_pending || t - last_warn >= 5000) {
+            last_warn = t;
+            play(false);
+        }
     }
 }
 static void observation(const char *line)
@@ -266,7 +276,7 @@ static void key(int k)
         } else if (k == OK) {
             watch();
         }
-    } else if (state == WATCH && k == LEFT) {
+    } else if (state == WATCH && !danger_pending && k == LEFT) {
         finish(&vision);
         finish(&player);
         choice = 0;
@@ -325,9 +335,9 @@ static void draw(void)
         break;
     case WATCH:
         title = voice_mode ? "감시   /   음성" : "감시   /   수학";
-        snprintf(first, sizeof first, "%s", !vision.pid ? "Camera error" : !last_frame ? "Camera ..." : level == -2 ? "얼굴 없음" : level == -1 ? "관측 중" : level == 0 ? "정상" : "주의");
+        snprintf(first, sizeof first, "%s", !vision.pid && !danger_pending ? "Camera error" : !last_frame ? "Camera ..." : level == -2 ? "얼굴 없음" : level == -1 ? "관측 중" : level == 0 ? "정상" : "주의");
         theme = level == 0 ? CALM : level == 1 ? CAUTION : NEUTRAL;
-        if (!*foot) {
+        if (!*foot && !danger_pending) {
             foot = "←  홈";
         }
         break;
@@ -364,7 +374,11 @@ static void tick(void)
     if (s < 0) {
         message("Speaker error");
     }
-    if (state == WATCH && last_frame && t - last_frame > fresh && level != -2) {
+    if (danger_pending && t - caution_since >= CAUTION_MIN_MS) {
+        danger_pending = false;
+        danger();
+    }
+    if (state == WATCH && !danger_pending && last_frame && t - last_frame > fresh && level != -2) {
         level = -2;
         dirty = true;
         logmsg("stale");
@@ -390,7 +404,7 @@ static void tick(void)
     } else if (state == WATCH && level == 0) {
         lights = 1;
     } else if (state == WATCH && level == 1) {
-        lights = (t / 500) % 2 ? 2 : 0;
+        lights = ((t - caution_since) / 500) % 2 == 0 ? 2 : 0;
     }
     if (lights != last_led) {
         if (!sim) {
@@ -497,7 +511,9 @@ int main(int argc, char **argv)
         }
         if (vision.fd >= 0 && fds[1].fd == vision.fd && fds[1].revents && read_lines(&vision, observation) && state == WATCH) {
             finish(&vision);
-            level = -2;
+            if (!danger_pending) {
+                level = -2;
+            }
             dirty = true;
             logmsg("vision exited");
         }

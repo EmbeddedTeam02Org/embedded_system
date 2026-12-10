@@ -29,7 +29,8 @@ with (out/"glyphs.h").open("w") as f:
         print("};", file=f)
 with wave.open(str(out/"warn.wav"), "wb") as w:
     w.setparams((1, 2, 48000, 0, "NONE", ""))
-    for i in range(int(.18 * 48000)):
+    for i in range(int(.52 * 48000)):
         t = i / 48000
-        gain = min(1, t / .009, max(0, (.21 - t) / .009))
-        w.writeframesraw(struct.pack("<h", round(3900 * gain * math.sin(2 * math.pi * 550 * t))))
+        phase = t if t < .32 else t - .32
+        gain = max(0, min(1, phase / .009, (.20 - phase) / .009))
+        w.writeframesraw(struct.pack("<h", round(7800 * gain * math.sin(2 * math.pi * 550 * t))))
