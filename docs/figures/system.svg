@@ -1,60 +1,107 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="554" viewBox="0 0 960 554" role="img" aria-labelledby="title" xml:lang="ko">
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="542" viewBox="0 0 1240 542" role="img" xml:lang="ko" aria-labelledby="title desc">
   <title id="title">전체 시스템 구성</title>
+  <desc id="desc">Raspberry Pi 5에서 Python 영상 프로세스는 MediaPipe로 좌우 눈 감김을 추정한다. C 음성 프로세스는 자식 프로세스 whisper-cli에 WAV 파일을 전달하고 인식한 단어를 돌려받는다. C 제어기는 두 프로세스의 결과를 받아 출력 장치를 구동한다.</desc>
   <defs>
-    <marker id="teal" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L8 4 L0 8 Z" fill="#006c69"/></marker>
-    <marker id="blue" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L8 4 L0 8 Z" fill="#265882"/></marker>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 10 5 0 10z" fill="#006c69"/>
+    </marker>
+    <marker id="reply" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 10 5 0 10z" fill="#265882"/>
+    </marker>
+    <style>
+      text { font-family: "Noto Sans CJK KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; fill: #182b39; }
+      .title { font-size: 32px; font-weight: 700; }
+      .group { font-size: 22px; font-weight: 700; }
+      .node { font-size: 23px; font-weight: 700; }
+      .detail { font-size: 18px; fill: #374e5b; }
+      .link { font-size: 19px; font-weight: 600; fill: #006c69; }
+      .return-label { fill: #265882; }
+      .device, .worker, .control, .child { stroke-width: 1.6; }
+      .device { fill: white; stroke: #a8bac3; }
+      .worker { fill: white; stroke: #628985; }
+      .control { fill: #eaf6f4; stroke: #006c69; }
+      .child { fill: #eef3f9; stroke: #7192ac; }
+      .flow, .return { fill: none; stroke-linejoin: round; stroke-width: 2.7; }
+      .flow { stroke: #006c69; marker-end: url(#arrow); }
+      .return { stroke: #265882; marker-end: url(#reply); }
+    </style>
   </defs>
-  <rect width="960" height="554" fill="#fff"/>
-  <g font-family="Noto Sans CJK KR, Malgun Gothic, Apple SD Gothic Neo, sans-serif">
-    <text x="22" y="43" font-size="30" font-weight="700" fill="#182b39" text-anchor="start">전체 시스템 구성</text>
-    <rect x="305" y="72" width="328" height="464" rx="9" fill="#f5f8fa" stroke="#c3cfd5" stroke-width="1.5"/>
-    <text x="28" y="103" font-size="19" font-weight="700" fill="#425663" text-anchor="start">입력 장치</text>
-    <text x="328" y="104" font-size="23" font-weight="700" fill="#182b39" text-anchor="start">Raspberry Pi 5</text>
-    <text x="791" y="103" font-size="19" font-weight="700" fill="#425663" text-anchor="start">출력 장치</text>
-    <rect x="20" y="125" width="151" height="74" rx="6" fill="#fff" stroke="#afbec6" stroke-width="1.5"/>
-    <text x="95.5" y="161.0" font-size="22" font-weight="700" fill="#182b39" text-anchor="middle">CSI 카메라</text>
-    <text x="95.5" y="186.0" font-size="17" font-weight="450" fill="#425663" text-anchor="middle">IMX708</text>
-    <rect x="20" y="266" width="151" height="74" rx="6" fill="#fff" stroke="#afbec6" stroke-width="1.5"/>
-    <text x="95.5" y="302.0" font-size="22" font-weight="700" fill="#182b39" text-anchor="middle">IR 리모컨</text>
-    <text x="95.5" y="327.0" font-size="17" font-weight="450" fill="#425663" text-anchor="middle">NEC 수신기</text>
-    <rect x="20" y="409" width="151" height="74" rx="6" fill="#fff" stroke="#afbec6" stroke-width="1.5"/>
-    <text x="95.5" y="445.0" font-size="22" font-weight="700" fill="#182b39" text-anchor="middle">USB 마이크</text>
-    <text x="95.5" y="470.0" font-size="17" font-weight="450" fill="#425663" text-anchor="middle">AB13X</text>
-    <rect x="323" y="125" width="292" height="74" rx="6" fill="#fff" stroke="#afbec6" stroke-width="1.5"/>
-    <text x="469.0" y="161.0" font-size="22" font-weight="700" fill="#182b39" text-anchor="middle">Python 영상 프로세스</text>
-    <text x="469.0" y="186.0" font-size="17" font-weight="450" fill="#425663" text-anchor="middle">Picamera2 · Face Landmarker</text>
-    <rect x="323" y="266" width="292" height="74" rx="6" fill="#eef7f6" stroke="#006c69" stroke-width="1.5"/>
-    <text x="469.0" y="302.0" font-size="22" font-weight="700" fill="#182b39" text-anchor="middle">C 제어기</text>
-    <text x="469.0" y="327.0" font-size="17" font-weight="450" fill="#425663" text-anchor="middle">시간 창 판정 · 미션 상태</text>
-    <rect x="323" y="409" width="292" height="74" rx="6" fill="#fff" stroke="#afbec6" stroke-width="1.5"/>
-    <text x="469.0" y="445.0" font-size="22" font-weight="700" fill="#182b39" text-anchor="middle">C 음성 프로세스</text>
-    <text x="469.0" y="470.0" font-size="17" font-weight="450" fill="#425663" text-anchor="middle">마이크 녹음 · 무음 검사</text>
-    <text x="469" y="519" font-size="19" font-weight="600" fill="#265882" text-anchor="middle">로컬 Whisper · whisper-cli</text>
-    <path d="M469 484 V496" fill="none" stroke="#265882" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#blue)"/>
-    <rect x="766" y="125" width="180" height="74" rx="6" fill="#fff" stroke="#afbec6" stroke-width="1.5"/>
-    <text x="856.0" y="161.0" font-size="22" font-weight="700" fill="#182b39" text-anchor="middle">SPI LCD</text>
-    <text x="856.0" y="186.0" font-size="17" font-weight="450" fill="#425663" text-anchor="middle">ST7789V</text>
-    <rect x="766" y="266" width="180" height="74" rx="6" fill="#fff" stroke="#afbec6" stroke-width="1.5"/>
-    <text x="856.0" y="302.0" font-size="22" font-weight="700" fill="#182b39" text-anchor="middle">상태 LED</text>
-    <text x="856.0" y="327.0" font-size="17" font-weight="450" fill="#425663" text-anchor="middle">초록 · 노랑 · 빨강</text>
-    <rect x="766" y="409" width="180" height="74" rx="6" fill="#fff" stroke="#afbec6" stroke-width="1.5"/>
-    <text x="856.0" y="445.0" font-size="22" font-weight="700" fill="#182b39" text-anchor="middle">PILLAR → 스피커</text>
-    <text x="856.0" y="470.0" font-size="17" font-weight="450" fill="#425663" text-anchor="middle">3.5 mm 출력</text>
-    <path d="M172 162 H320" fill="none" stroke="#006c69" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#teal)"/>
-    <text x="245" y="151" font-size="17" font-weight="600" fill="#006c69" text-anchor="middle">CSI · 프레임</text>
-    <path d="M172 303 H320" fill="none" stroke="#006c69" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#teal)"/>
-    <text x="245" y="292" font-size="17" font-weight="600" fill="#006c69" text-anchor="middle">GPIO23 · NEC</text>
-    <path d="M172 446 H320" fill="none" stroke="#006c69" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#teal)"/>
-    <text x="245" y="435" font-size="17" font-weight="600" fill="#006c69" text-anchor="middle">USB 오디오</text>
-    <path d="M348 201 V262" fill="none" stroke="#006c69" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#teal)"/>
-    <text x="369" y="240" font-size="17" font-weight="600" fill="#006c69" text-anchor="start">파이프 · 얼굴 유무와 눈 점수</text>
-    <path d="M348 406 V344" fill="none" stroke="#265882" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#blue)"/>
-    <text x="369" y="381" font-size="17" font-weight="600" fill="#265882" text-anchor="start">파이프 · 녹음 상태와 전사</text>
-    <path d="M616 284 H637 V162 H763" fill="none" stroke="#006c69" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#teal)"/>
-    <text x="697" y="151" font-size="17" font-weight="600" fill="#006c69" text-anchor="middle">SPI0 · CE0</text>
-    <path d="M616 303 H763" fill="none" stroke="#006c69" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#teal)"/>
-    <text x="691" y="292" font-size="17" font-weight="600" fill="#006c69" text-anchor="middle">GPIO 출력</text>
-    <path d="M616 323 H651 V446 H763" fill="none" stroke="#006c69" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#teal)"/>
-    <text x="705" y="435" font-size="17" font-weight="600" fill="#006c69" text-anchor="middle">USB 오디오</text>
+  <rect width="1240" height="542" fill="white"/>
+  <text x="18" y="40" class="title">전체 시스템 구성</text>
+  <rect x="207" y="62" width="837" height="465" rx="10" fill="#f5f8fa" stroke="#afc1ca" stroke-width="1.6"/>
+  <g class="group">
+    <text x="19" y="96">입력 장치</text>
+    <text x="226" y="96">Raspberry Pi 5</text>
+    <text x="1065" y="304">출력 장치</text>
+  </g>
+
+  <!-- Physical inputs feed the process which owns the device. -->
+  <g text-anchor="middle">
+    <rect class="device" x="16" y="108" width="142" height="66" rx="6"/>
+    <text class="node" x="87" y="137">USB 마이크</text>
+    <text class="detail" x="87" y="162">AB13X</text>
+    <rect class="device" x="16" y="213" width="142" height="66" rx="6"/>
+    <text class="node" x="87" y="242">CSI 카메라</text>
+    <text class="detail" x="87" y="267">IMX708</text>
+    <rect class="device" x="16" y="388" width="142" height="66" rx="6"/>
+    <text class="node" x="87" y="417">IR 리모컨</text>
+    <text class="detail" x="87" y="442">NEC 수신기</text>
+  </g>
+  <path class="flow" d="M159 141 H635 V187"/>
+  <text class="link" x="360" y="131">USB 오디오</text>
+  <path class="flow" d="M159 246 H221"/>
+  <text class="link" x="190" y="236" text-anchor="middle">CSI</text>
+  <path class="flow" d="M159 421 H320"/>
+  <text class="link" x="183" y="411" text-anchor="middle">NEC</text>
+  <text class="link" x="266" y="411" text-anchor="middle">GPIO23</text>
+
+  <!-- Peer workers, with the speech worker's own child alongside it. -->
+  <g text-anchor="middle">
+    <rect class="worker" x="224" y="190" width="306" height="111" rx="6"/>
+    <text class="node" x="377" y="225">Python 영상 프로세스</text>
+    <text class="detail" x="377" y="259">MediaPipe Face Landmarker</text>
+    <text class="detail" x="377" y="285">· 좌우 눈 감김 추정</text>
+    <rect class="worker" x="547" y="190" width="176" height="111" rx="6"/>
+    <text class="node" x="635" y="225">C 음성 프로세스</text>
+    <text class="detail" x="635" y="259">마이크 녹음</text>
+    <text class="detail" x="635" y="285">무음 검사</text>
+    <rect class="child" x="868" y="165" width="162" height="136" rx="6"/>
+    <text class="node" x="949" y="197">whisper.cpp</text>
+    <text class="detail" x="949" y="221">· 영어 음성 인식</text>
+    <text class="detail" x="949" y="261">whisper-cli</text>
+    <text class="detail" x="949" y="285">C가 실행한 자식</text>
+    <path class="flow" d="M724 228 H865"/>
+    <text class="link" x="795" y="216">녹음 파일(WAV)</text>
+    <path class="return" d="M867 278 H726"/>
+    <text class="link return-label" x="795" y="267">인식한 단어</text>
+  </g>
+
+  <!-- Separate stdout pipes terminate at distinct controller input ports. -->
+  <path class="flow" d="M350 303 V381"/>
+  <text class="link" x="365" y="333">파이프</text>
+  <text class="detail" x="365" y="358">얼굴 유무 · 좌우 눈 점수</text>
+  <path class="return" d="M605 303 V381"/>
+  <text class="link return-label" x="620" y="333">파이프</text>
+  <text class="detail" x="620" y="358">녹음 상태 · 인식 결과</text>
+  <rect class="control" x="323" y="384" width="411" height="75" rx="6"/>
+  <text class="node" x="529" y="415" text-anchor="middle">C 제어기</text>
+  <text class="detail" x="529" y="443" text-anchor="middle">졸음 단계 판정 · 미션 상태 관리</text>
+
+  <g text-anchor="middle">
+    <rect class="device" x="1065" y="315" width="162" height="63" rx="6"/>
+    <text class="node" x="1146" y="343">SPI LCD</text>
+    <text class="detail" x="1146" y="368">ST7789V</text>
+    <rect class="device" x="1065" y="389" width="162" height="63" rx="6"/>
+    <text class="node" x="1146" y="417">상태 LED</text>
+    <text class="detail" x="1146" y="442">초록 · 노랑 · 빨강</text>
+    <rect class="device" x="1065" y="463" width="162" height="63" rx="6"/>
+    <text class="node" x="1146" y="491">스피커</text>
+    <text class="detail" x="1146" y="516">PILLAR · 3.5 mm</text>
+    <path class="flow" d="M735 400 H831 V347 H1062"/>
+    <text class="link" x="940" y="337">SPI0 · CE0</text>
+    <path class="flow" d="M735 421 H1062"/>
+    <text class="link" x="940" y="411">GPIO 출력</text>
+    <path class="flow" d="M735 442 H831 V495 H1062"/>
+    <text class="link" x="940" y="485">USB 오디오</text>
   </g>
 </svg>
