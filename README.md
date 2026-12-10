@@ -1,51 +1,216 @@
-# Pi 5 졸음 경보
+# 라즈베리파이 5 졸음 경보 장치
 
-`make`로 빌드한 뒤 일반 사용자로 `./run`을 실행한다. 부팅 서비스와 수동 실행은 하나만 사용한다. 홈 오른쪽 위의 작은 글씨는 현재 저장된 미션이다. 민트색 강조와 화살표가 있는 줄이 선택 항목이다. 홈의 ↑↓로 시작 또는 설정을 선택하고 OK로 실행한다. 설정의 수학·음성 선택은 기본적으로 ~/.pi-drowsiness/mission에 저장한다. 감시 중 ←는 홈으로 복귀한다. 위험 미션은 정답으로 해제한다. 수학은 두 자리까지 입력하고 ←로 한 자리를 지운다. 음성은 화면의 단어를 확인한 뒤 OK를 눌러 3초 동안 말한다.
+라즈베리파이 5가 카메라 영상에서 눈 감김을 판정하고, 위험 단계에서는 미리 선택한 수학 또는 음성 미션을 통과할 때까지 경보를 유지한다.
 
-## 빌드와 장치
+책상 앞 사용자가 카메라를 바라보는 상황을 대상으로 한다. 사용자는 키보드 없이 리모컨으로 LCD의 **설정**에서 미션을 선택하고 **시작**을 누른다. 눈을 오래 감으면 노란 경고가 먼저 나타난다. 위험 단계에 이르면 눈을 다시 떠도 경보가 계속되어, 사용자가 직접 문제를 풀거나 말로 응답해야 한다.
 
-Pi 5, Debian 13 arm64 기준 빌드 패키지는 build-essential, linux-libc-dev, python3, python3-pil, fonts-noto-cjk, ffmpeg다. fonts-noto-cjk-extra가 있으면 기존 Medium.ttc를 사용하고 기본 패키지만 있으면 Regular.ttc를 선택한다. 다른 한글 폰트는 빌드할 때 LCD_FONT와 LCD_FONT_INDEX로 지정할 수 있다.
+- **감시** — 얼굴이 보이는 시간만 누적해 눈 감김 비율을 계산한다.
+- **경보** — LCD·LED·스피커로 주의와 위험을 구별한다.
+- **해제와 재감시** — 수학은 리모컨, 음성은 독립 마이크로 답한다. 정답 후 관측 기록을 비우고 다음 감시를 시작한다.
 
-새 클론에서 해당 브랜치를 체크아웃한 뒤 프로젝트 루트에서 다음을 실행한다.
+![전체 시스템 구성. CSI 카메라는 Python 영상 프로세스에, IR 수신기는 C 제어기에, USB 마이크는 C 음성 프로세스에 연결된다. C 제어기가 LCD·LED·스피커를 구동한다.](docs/figures/system.png)
+
+**그림 1. 전체 시스템 구성.** 영상 프레임과 녹음 데이터는 각각의 입력 프로세스에서 처리한다. C 제어기로 넘어가는 값은 눈 점수와 녹음 상태·전사 결과다. 두 AI 모두 Pi 안에서 실행된다. [편집용 SVG](docs/figures/system.svg)
+
+## 설계와 구현 환경
+
+제안의 핵심인 최근 10초의 눈 감김 비율과 두 가지 해제 미션은 유지했다. 초기 설계·팀 시제품에서 최종 하드웨어로 통합하며 다음을 바꿨다.
+
+| 초기 설계·시제품 | 최종 구현과 변경 이유 |
+|---|---|
+| GPIO 부저와 문자형 1602A LCD | PILLAR 어댑터와 유전원 스피커로 팀 음원을 재생한다. 320×240 SPI LCD에 한글 안내와 수학 입력을 함께 표시한다. |
+| 키보드 입력 수학 퀴즈와 한국어 문장·TTS 음성 시제품 | 수학은 NEC 리모컨으로 두 자리까지 입력한다. 음성은 화면에 표시된 영어 단어 하나를 전사해 비교한다. 두 미션을 같은 메뉴에서 조작하고, 정답을 인식 프롬프트로 제공하지 않는다. |
+| Python 영상 프로세스가 졸음 단계까지 결정 | 얼굴 분석은 Python에 두고 시간 창·단계·경보 전이는 C로 모았다. 미션이 시작되면 감시용 영상 추론을 종료해 음성 처리와 겹치는 시간을 줄였다. |
+
+| 구성 | 실기기 검증 환경 |
+|---|---|
+| 보드·운영체제 | Raspberry Pi 5 Model B Rev 1.0, Debian 13 계열, 64비트 ARM |
+| 제어·빌드 | C, GCC 14.2.0, GNU Make, Linux GPIO·SPI·LIRC 장치 인터페이스 |
+| 영상 | Python 3.13.5, 팀 가상환경 `venv_mp`, Picamera2 0.3.37, 설치본 MediaPipe 1.2.3, NumPy 2.2.4 |
+| 음성·화면 자산 | ALSA `arecord`·`aplay`, whisper.cpp `d2c6f05a`, 로컬 `ggml-tiny.bin`; FFmpeg로 위험 음원 변환, Pillow와 Noto CJK로 한글 글리프 생성 |
+
+### 실제 배선
+
+BCM은 프로그램의 GPIO 번호이고 물리 핀은 Pi의 40핀 헤더 위치다. 브레드보드 오른쪽 전원 레일은 물리 17번(3.3 V)과 9번(GND)에 연결했다.
+
+| 부품 | 신호 | BCM / 물리 핀 또는 연결 경로 |
+|---|---|---|
+| IMX708 카메라 | 영상 | CSI 리본 → Pi CAM/DISP |
+| IR 수신기 | OUT, VCC, GND | OUT **23 / 16**. VCC·GND는 3.3 V·공통 접지 레일 |
+| ST7789V LCD | DIN, SCK, CS | SPI0 MOSI **10 / 19**, SCLK **11 / 23**, CE0 **8 / 24** |
+| LCD 제어·전원 | D/C, RST, BL, VCC, GND | **25 / 22**, **22 / 15**, **24 / 18**. VCC **3.3 V / 1**, GND **6번** |
+| 상태 LED | 초록, 노랑, 빨강 | **17 / 11**, **27 / 13**, **26 / 37**. 각 GPIO → 1 kΩ → LED 애노드, 캐소드 → GND |
+| 독립 핀 마이크 | 녹음 | AB13X → Pi USB 입력 |
+| SDS-1000U 스피커 | 재생·전원 | Pi USB → PILLAR 헤드폰 단자 → 스피커 3.5 mm 플러그. 스피커 USB 전원선은 별도 5 V 전원에 연결 |
+
+## 두 가지 온디바이스 AI
+
+**영상.** Face Landmarker는 한 얼굴에서 좌우 눈 깜빡임에 해당하는 표정 계수 `eyeBlinkLeft`, `eyeBlinkRight`를 프레임마다 제공한다. 눈의 기하학적 비율을 별도로 추정하지 않고 양쪽 눈에 같은 기준을 적용할 수 있어 선택했다. Picamera2의 640×480 영상에 VIDEO 모드 추론을 수행하고 촬영 시각과 결과를 짝짓는다. [영상 프로세스](workers/vision.py)
+
+**음성.** 팀 Pi에서 동작한 whisper.cpp의 tiny 모델을 재사용했다. 짧은 영어 발화를 네트워크 없이 전사할 수 있고, 전사와 정답 비교를 분리할 수 있다. C 음성 프로세스는 16 kHz 모노 PCM을 3초 녹음하고, 20 ms 블록의 에너지로 무음을 걸러낸 뒤 영어 모드의 `whisper-cli`를 호출한다. 대소문자와 양끝 구두점·공백을 정리한 단어 하나를 C 제어기가 비교한다. [음성 프로세스](workers/voice.c)
+
+### 판정과 출력
+
+기본값은 최근 **10초**에서 **눈 감김 시간 ÷ 유효 관측 시간**이다. 연속한 두 프레임에 얼굴이 있고 간격이 **500 ms 이하**일 때만 그 사이 시간을 더한다. 앞 프레임의 양쪽 눈 점수가 **모두 0.35 이상**이면 그 구간을 감김으로 센다. 창 왼쪽 경계에 걸친 구간은 겹친 시간만 더하고, 중복·역순 프레임과 오래 도착한 결과는 버린다. [판정 코드](detection.c) · [기본 설정](settings.env)
+
+| 상태 | 조건 | LCD / LED | 스피커와 전이 |
+|---|---|---|---|
+| 관측 대기·얼굴 없음 | 유효 관측 5초 미만 또는 얼굴 미감지 | 관측 중·얼굴 없음 / 소등 | 경보 없음 |
+| 정상 | 유효 관측 5초 이상, 감김률 30% 미만 | 정상 / 초록 점등 | 무음 |
+| 주의 | 30% 이상 60% 미만, 또는 첫 판정부터 위험 기준 충족 | 주의 / 노랑 500 ms 간격 점멸 | 550 Hz 두 번. 일반 주의 재진입은 5초 안에 중복 재생을 억제 |
+| 위험 미션 | 감김률 60% 이상 확정. 이번 주의 표시에서 최소 1초 경과 | 설정한 미션 / 빨강 125 ms 간격 점멸 | 팀 위험 음원 반복. 이미 주의 1초를 채웠으면 즉시 진입 |
+| 음성 녹음·인식 | 음성 미션에서 OK 한 번 | 마이크 준비 중 → 녹음 중 → 음성 인식 중 / 빨강 점멸 | 녹음 준비·녹음 동안 재생 중지. 녹음 종료 신호에서 경보 재개 |
+| 해제·재감시 | 수학 답 제출 또는 **현재 음성 시도**의 단어 일치 | 정답 → 감시 시작 | 경보 중지. 약 1초 뒤 빈 관측 창으로 재시작 |
+
+위험을 확정하면 주의 표시를 마치는 동안 얼굴이 사라져도 미션을 연다. 수학은 한 자리 수끼리의 곱을 입력하고 ←로 한 자리를 지우며 OK로 제출한다. 음성은 표시된 단어를 말하면 자동 제출된다. 오답·무음·인식 오류·시간 초과는 같은 문제에서 재시도한다. 정답 후에는 다음 회차에서도 **주의 → 위험** 순서를 새로 적용한다. [상태 전이와 입력 처리](controller.c)
+
+## 멀티프로세스와 동기화
+
+C 제어기는 리모컨과 두 자식 프로세스의 출력을 `poll`로 감시한다. LCD·LED·스피커, 미션 상태, 정답 해제 권한을 한곳에 두어 녹음이나 추론을 기다리는 동안에도 입력과 점멸 타이머가 동작한다. 위험 미션을 열 때 경보·LED·화면을 먼저 처리하고 영상 프로세스에 종료를 요청한다. [제어 루프](controller.c#L370) · [프로세스 실행과 비차단 파이프](process.c)
+
+![음성 미션 시퀀스. 리모컨 OK로 스피커를 멈춘 뒤 첫 샘플이 확보되면 녹음 중을 표시한다. 녹음 종료 신호로 먼저 경보를 복구하고 전사 결과로 해제 또는 재시도한다.](docs/figures/voice-sequence.png)
+
+**그림 2. 음성 미션의 동기화.** 파란 화살표는 처리 결과가 돌아오는 방향이다. 실제 녹음이 시작됐다는 신호와 녹음이 끝났다는 신호를 분리해, LCD 안내 직후의 첫 음절을 보존하고 Whisper 추론 중에도 경보를 낼 수 있다. [편집용 SVG](docs/figures/voice-sequence.svg)
+
+| 파이프 | 보내는 값과 시점 | 받는 쪽의 처리 |
+|---|---|---|
+| Python 영상 → C 제어기 | 매 추론 직후 한 줄에 순번, 촬영·추론 완료 시각(ms), 얼굴 유무, 좌·우 눈 점수 | 촬영 시각으로 관측 시간을 합산하고 결과의 신선도를 검사 |
+| C 음성 → C 제어기 | 첫 PCM 20 ms 확보 후 `recording`; 전체 녹음 후 `recorded`; 무음 검사·전사 후 `result 단어` 또는 `result silence` | 녹음 표시, 경보 복구, 정답 비교를 각각 다른 사건으로 처리 |
+| 녹음기·Whisper → C 음성 | `arecord`는 PCM을, `whisper-cli`는 전사 텍스트를 표준출력으로 반환 | 시도 전용 익명 WAV를 전달하고 자식 종료 상태까지 검사 |
+
+녹음·인식 중 OK를 다시 눌러도 새 프로세스를 시작하지 않는다. 각 시도가 전용 파이프와 프로세스 그룹을 사용하므로, 4.5초 녹음 제한이나 16초 인식 제한을 넘긴 시도를 종료한 뒤 늦은 결과가 다음 미션을 해제할 수 없다. 상태를 공유 메모리에 두지 않아 애플리케이션 수준의 뮤텍스나 세마포어가 필요하지 않다. [음성 상태 처리](controller.c#L231) · [녹음 및 전사](workers/voice.c)
+
+## Pi 실측과 회귀 시험
+
+실행 코드 기준은 `0c4fc60`이다. 영상 성능은 감시 중 완료 프레임 순번 차이를 추론 완료 시각 차이로 나눈 값이다. 음향은 별도 USB 마이크에서 검출했다. 아래의 **판정**은 C 제어기의 단계 결정 시각, **요청**은 재생 프로세스 실행을 요청한 시각이다. 촬영부터의 값은 위험 조건에 도달한 프레임을 시작점으로 한다.
+
+| 제안 목표 / 검증 항목 | 측정 조건 | 결과 |
+|---|---|---|
+| 감시 처리량 ≥10 FPS | 실제 IMX708. 초기 삑음 버전(수학 2회), C 판정 삑음 버전 `32013e9`(수학·음성 4회) | 초기 **25.01~25.03 FPS**, C 판정 **24.59~25.00 FPS**. 최신 버전의 동일 조건 FPS는 **미측정** |
+| 조건 충족 → 실제 위험음 ≤3초 | 초기 삑음, 12월 7일 실제 카메라·수학 2회. 900 Hz 마이크 검출 | 촬영 → 검출 **232~316 ms**, 제어기 판정 → 검출 **200~240 ms**. 검출 2, 미검출 0 |
+| 같은 위험음 목표 | `32013e9`, 실제 카메라·수학 2회·음성 2회. 900 Hz 검출 | 촬영 → 검출 **109~166 ms**, 판정 → 검출 **75~133 ms**. 검출 3, 첫 600 ms 내 미검출 1 |
+| 팀 음원으로 바꾼 뒤의 지연 | `e3f6089`, 합성 눈 감김, 실제 PILLAR·마이크 1회. 곡 첫 120 ms 파형 대조 | **위험 재생 요청 → 음향 검출 76 ms**. 검출 1, 미검출 0. 실제 카메라 촬영부터의 시간은 미측정 |
+| 매 회차 주의음 선행 | `0c4fc60`, 첫 판정이 위험이 되도록 합성 입력, 정답 후 재감시까지 연속 2회 | **주의 요청 → 첫 주의음 104 / 100 ms**. 두 회차 모두 550 Hz 두 번 검출(회차 기준 검출 2, 미검출 0) |
+| 최신 위험 음원 지연 | 위 두 회차. 주의 요청·위험 요청 및 위험 곡의 첫 600 ms 대조 | **주의 요청 → 위험 요청 1,002 / 1,003 ms**. 위험 곡 검출 0, 미검출 2. 실제 카메라 조건 충족 → 위험 음향 지연 **미측정** |
+| C 판정 이식의 동등성 | 기존 Python 시간 창과 C 판정에 같은 시험 프레임 입력. 경계·미감지·지연·역순 포함 | **3,406/3,406건**의 수락 여부·단계·누적 시간이 일치했다. 사람의 졸음 인식 정확도는 미측정 |
+
+음향 시각에는 ALSA 버퍼와 분석 블록의 지연이 포함된다. 검출하지 못한 회차에서는 지연값을 계산할 수 없다. 최신 버전의 1초는 의도한 **주의 표시 시간**이며, 위험 음악이 실제로 들리기까지의 실측값은 아니다. [버전별 측정 방법과 결과](results/REPORT.md) · [실물 미션 이벤트와 음향 검출 로그](results/pi-events.log)
+
+**미션 완주.** `32013e9`에서 실제 카메라 위험으로 수학·음성 각 2회를 완주했다. 수학은 `7×1`에 0을 제출하자 경보가 계속됐고, 7을 제출한 뒤 새 관측 시간이 0부터 시작했다. 음성은 목표 `water`에 전사가 `please → please → water` 순서로 들어와 마지막 시도에서 해제됐다. 그 시도의 녹음 종료·경보 재생 요청에서 정답 전사까지 872 ms였다. 추가 마이크 시험에서는 `hello`를 말하고 별도 OK 없이 녹음 종료 1.19초 후 전사를 확인했다. 최신 버전에서 실제 카메라로 두 미션을 다시 완주한 결과는 미측정이다.
+
+## 빌드와 실행
+
+### 1. 소스와 빌드 도구 준비
+
+팀 저장소의 통합 브랜치를 복제한다. 아래 패키지는 Raspberry Pi OS/Debian 계열 기준이다. 얼굴 모델은 저장소에 포함되어 있다. 빌드 시 `assets/face_landmarker.task`를 `models/`로 복원하고 원본과 복사본의 SHA-256을 검증한다. [빌드 규칙과 모델 해시](Makefile)
 
 ```sh
+git clone --single-branch --branch integration/pi5-speaker \
+  https://github.com/EmbeddedTeam02Org/embedded_system.git
+cd embedded_system
+sudo apt install build-essential linux-libc-dev python3-pil fonts-noto-cjk ffmpeg \
+  alsa-utils ir-keytable python3-picamera2 python3-venv python3-numpy
 make -j2
 make check
-./run
 ```
 
-팀 psm의 모델 원본을 assets/face_landmarker.task에 포함했다. make는 models/로 복원하고 SHA-256 64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff를 검사한다. 빌드·시험에는 다른 브랜치, 카메라, 음성 모델이 필요하지 않다. 실기기 실행에는 alsa-utils, Picamera2와 MediaPipe를 함께 import할 수 있는 Python, whisper-cli 및 모델이 필요하다. 마이크 비교 도구는 python3-numpy도 쓴다.
+Pillow는 빌드할 때 한글을 LCD용 비트맵으로 만든다. 기본 Noto CJK Regular를 사용할 수 있고, `fonts-noto-cjk-extra`가 있으면 Medium을 우선한다. 다른 글꼴은 빌드 전에 `LCD_FONT`와 `LCD_FONT_INDEX`로 지정한다.
 
-settings.env의 기본값은 검증한 Pi의 값이다. 실행 전에 VISION_PY, FACE_MODEL, WHISPER_ROOT 또는 WHISPER_CLI와 WHISPER_MODEL_PATH, MIC, SPEAKER를 환경변수로 지정할 수 있다. 예를 들어 `VISION_PY=/opt/vision/bin/python WHISPER_ROOT=/opt/whisper.cpp ./run`으로 실행한다.
+### 2. 영상 환경과 음성 모델 준비
 
-| 명령 | 기능 |
+팀 Pi에서는 기존 `venv_mp`와 whisper.cpp 경로를 그대로 사용한다. 다른 Pi에서는 배포판 Picamera2를 읽을 수 있는 가상환경(예: `python3 -m venv --system-site-packages .venv`)에 해당 Python·ARM64와 호환되는 MediaPipe Tasks 설치본을 준비하고 `VISION_PY`를 그 환경의 Python으로 지정한다. 새 장치에서 가장 먼저 확인할 것은 같은 인터프리터로 **Picamera2와 Face Landmarker를 모두 가져올 수 있는지**다.
+
+| 실행 설정 | 팀 Pi 값 또는 경로 기준 |
 |---|---|
-| `make && ./run` | 실기기 제어기 |
-| `./run --check-watch` | 실기기 점검용. 저장한 미션으로 감시부터 시작하며 카메라·판정·미션·리모컨은 일반 실행과 동일 |
-| `./build/check keys` | LCD 홈·설정 이동, IR 마지막 입력 확인. ←는 홈 |
-| `./build/check led` | LCD 색 이름과 각 LED를 4초씩 대조 |
-| `./build/check audio` | OK로 A 한 번·B 두 번, 두 번째 OK로 두 USB 입력을 동시에 5초 녹음·비교 |
-| `(set -a; . ./settings.env; timeout 20s "$VISION_PY" workers/vision.py)` | 카메라 추론. 프레임 순번, 센서·완료 시각(ms), 얼굴 유무(0/1), 좌·우 eyeBlink 점수 |
-| `(set -a; . ./settings.env; ./build/voice)` | 지정 마이크 한 시도, recording, recorded 및 로컬 전사 결과 |
-| `make check` | 가상 시간창 경계와 하드웨어 없는 C 상태 전이 회귀 시험 |
-| `./run --simulate` | 명시적 시험 입력. 표준입력 한 줄에 key 번호(0~9, OK=10, ←=11, →=12, ↑=13, ↓=14), level 0/1/2, recorded, result 단어, quit. 기본 시험 설정 폴더는 ~/.pi-drowsiness-sim이며 STATE_DIRECTORY로 변경 |
+| `VISION_PY` / `FACE_MODEL` | 팀 `venv_mp/bin/python` / 저장소의 `models/face_landmarker.task` |
+| `WHISPER_ROOT` | 기존 whisper.cpp 폴더. 새 설치에서는 아래 예시처럼 외부 폴더로 지정 |
+| `WHISPER_CLI` / `WHISPER_MODEL_PATH` | 기본은 `$WHISPER_ROOT/build/bin/whisper-cli` / `$WHISPER_ROOT/models/ggml-tiny.bin` |
+| `MIC` / `SPEAKER` | 각각 `plughw:CARD=Audio,DEV=0` / `plughw:CARD=Device,DEV=0` |
 
-실기기 점검 명령은 앱을 중지한 뒤 실행한다. 카메라·입력·SPI·GPIO·오디오 접근에는 pi 사용자에게 이미 부여된 video/input/spi/gpio/audio 그룹을 쓴다. 실행 계정에 프로젝트 폴더 읽기와 설정 디렉터리 쓰기 권한이 필요하다. GPIO23에는 커널 gpio-ir 및 NEC 디코더가 필요하다. 화면은 Seengreat의 [2인치 LCD](https://seengreat.com/wiki/70/2inch-lcd-display) 초기화 값을 사용한다. SPI0 CE0, BCM22/25/24와 LED BCM17/27/26만 출력으로 요청한다.
+Whisper 실행 파일과 모델이 없는 Pi에서만 다음 단계로 팀과 같은 리비전의 CLI와 모델을 준비한다. 모델을 내려받은 뒤에는 추론에 네트워크가 필요 없다.
 
-## 구조
+```sh
+sudo apt install cmake
+export WHISPER_ROOT="$HOME/whisper.cpp"
+git clone https://github.com/ggml-org/whisper.cpp.git "$WHISPER_ROOT"
+git -C "$WHISPER_ROOT" checkout d2c6f05a
+cmake -S "$WHISPER_ROOT" -B "$WHISPER_ROOT/build"
+cmake --build "$WHISPER_ROOT/build" --target whisper-cli -j2
+bash "$WHISPER_ROOT/models/download-ggml-model.sh" tiny
+```
 
-C가 GPIO23 커널 수신기의 LIRC scancode 모드를 사용한다. NEC repeat 플래그로 길게 누름을 거르고 별개 프레임은 같은 숫자도 연속 허용한다. psm의 키 표·숫자 편집과 곱셈, tjsdn의 FaceLandmarker blendshape 옵션과 speakerController의 소유 PID 종료, geunho의 arecord/whisper-cli 호출을 현재 배선에 맞게 통합했다. 주의 단계에 들어가면 노란 LED가 켜지고 짧은 ‘삐삑’ 한 쌍이 울린다. 위험 단계에서는 팀 psm 브랜치의 후보1.mp3(assets/danger.mp3)를 PILLAR로 재생한다. 빌드 시 앞 무음 615ms를 잘라내고 음량을 원본 대비 12dB 낮춘 WAV를 만든다. 위험이 계속되면 곡이 끝날 때마다 반복하며 음성 녹음 종료 시 곡 처음부터 재생한다. 부저와 TTS는 쓰지 않는다.
+프로젝트 루트에서 다음 명령으로 실제 경로를 확인한다. 새 설치에서는 `VISION_PY` 등의 값을 **설정을 읽기 전에** 환경변수로 내보낸다. 예를 들어 위에서 만든 가상환경은 `export VISION_PY="$PWD/.venv/bin/python"`으로 선택한다. [실행 기본값](settings.env)
 
-영상 Python은 Picamera2 BGR888(배열 순서 RGB)와 Face Landmarker VIDEO 추론을 맡는다. 프레임마다 순번, 센서 시각과 추론 완료 시각(CLOCK_BOOTTIME ms), 얼굴 여부와 양쪽 눈 점수를 파이프로 보낸다. C의 detection.c가 10초 이동 창 안의 유효 구간과 양쪽 눈이 0.35 이상 감겼던 시간을 합산한다. 500ms를 초과한 간격과 얼굴 누락은 제외하고, 유효 5초 이후 30%/60%로 주의·위험을 판정한다. 첫 미감지 프레임도 LCD를 갱신한다.
+```sh
+set -a
+. ./settings.env
+set +a
+"$VISION_PY" -c 'from picamera2 import Picamera2; from mediapipe.tasks.python.vision import FaceLandmarker'
+test -r "$FACE_MODEL" && test -x "$WHISPER_CLI" && test -r "$WHISPER_MODEL_PATH"
+```
 
-매 감시 회차마다 위험 미션 전에 주의 화면을 최소 1초 표시한다. 첫 유효 판정이 이미 위험이어도 주의를 먼저 알린다. 위험이 확정되면 이 1초 동안 얼굴이 사라져도 미션을 연다. 이미 주의가 1초 이상 표시됐다면 위험 판정 즉시 미션을 연다. 정답으로 재감시할 때 이 순서를 초기화한다.
+### 3. 배선·IR·오디오 확인
 
-위험 진입 시 제어기는 경보 재생·LED·화면을 먼저 처리하고 영상 그룹에 종료를 요청한다. 이벤트 루프에서 비차단 회수하고 500ms 뒤에도 남으면 종료를 강제한다. 성공 후 새 파이프·새 관측 창으로 시작한다. 한 번의 음성 시도는 별도 C 프로세스와 전용 파이프를 사용한다. 녹음 첫 20ms가 실제 도착해 보존된 뒤 LCD에 녹음 중을 표시한다. 녹음 종료 신호에서 C 제어기가 경보를 복구한다. worker는 DC 성분을 뺀 20ms 블록 RMS로 무음을 거르고 익명 WAV를 로컬 whisper-cli에 전달한다. 상태 전이와 정답 비교는 제어기에서만 수행한다. 녹음·인식 타임아웃, 오류, 자식 그룹 정리를 지원한다.
+전원을 끄고 배선표대로 연결한다. SPI와 IR을 처음 설정할 때는 `/boot/firmware/config.txt`를 백업하고 기존 항목을 확인한 뒤 `[all]`에 아래 값을 한 번씩 적용한다. 부팅 설정을 바꿨으면 재부팅한다. 실행 계정에는 SPI·GPIO·입력·카메라·오디오 장치 접근 권한이 필요하다. 팀 Pi에서는 `spi`, `gpio`, `input`, `video`, `audio` 그룹을 사용했다.
 
-## 자동 시작
+```ini
+[all]
+dtparam=spi=on
+dtoverlay=gpio-ir,gpio_pin=23
+```
 
-이 Pi의 프로젝트 경로용 사용자 단위는 deploy/pi-drowsiness.service에 있다. `systemctl --user enable --now "$PWD/deploy/pi-drowsiness.service"`로 등록한다. 자동 로그인 뒤 홈을 표시한다. `systemctl --user stop pi-drowsiness`와 `systemctl --user start pi-drowsiness`로 제어하고 `journalctl -b _SYSTEMD_USER_UNIT=pi-drowsiness.service`로 본다. LCD에서 선택한 미션은 재시작해도 유지된다. 실측 결과와 남은 검증은 저장소 내 [Pi 검증 기록](results/REPORT.md)를 본다.
+RC 번호는 부팅마다 달라질 수 있다. GPIO 수신기에서만 NEC를 켜고 `1`, `2`, `OK`를 눌러 각각 `0x16`, `0x19`, `0x40`인지 확인한다. 아래 입력 시험은 Ctrl+C로 종료한다. 팀 Pi에서는 부팅 때 이름이 `gpio_ir_recv`인 장치에만 NEC를 적용하는 udev 규칙도 사용한다. 앱은 같은 이름으로 LIRC 장치를 찾고 NEC의 길게 누름 반복을 거른다. [수신기 선택과 키 매핑](hw.c)
 
-설치 폴더를 옮긴 경우 사용자 서비스의 WorkingDirectory와 ExecStart를 새 절대경로로 맞춘다. 환경변수 덮어쓰기는 같은 서비스의 Environment 항목에도 적용된다.
+```sh
+for dev in /sys/class/rc/rc*; do
+  if grep -qx 'DRV_NAME=gpio_ir_recv' "$dev/uevent"; then
+    sudo ir-keytable -s "${dev##*/}" -p nec -t
+  fi
+done
+```
 
-실물 지연 시험은 다른 마이크 사용 프로세스를 닫고 `./run --check-watch 2>live.log`로 기록한다. 별도 터미널에서 `(set -a; . ./settings.env; python3 tools/sound_probe.py --controller-log live.log)`를 위험 판정 전에 실행한다. 로그는 매 시험 새 파일을 쓴다. 주의음은 550Hz, 위험 음원은 재생용 WAV 첫 120ms와 녹음 파형의 정규화 상관으로 검출한다. 해당 시각과 C의 level 전이·play_request 시각을 비교한다. 위험음 검출 또는 최초 위험 요청 뒤 600ms 안의 시작 파형 비교를 마치면 측정기가 마이크를 반납한다. 파이프라인 지연과 20ms 분석 블록을 포함한 근사치다.
+두 USB 카드 모두 재생·녹음 기능을 노출한다. `aplay -l`과 `arecord -l`에서 카드 ID를 확인하고, 실물 스피커와 핀 마이크를 각각 대조한다. 팀 Pi의 `./build/check audio`는 첫 OK에서 AB13X에 알림 한 쌍, PILLAR에 두 쌍을 재생하고, 다음 OK에서 두 입력을 5초 녹음한다. PILLAR에 연결된 스피커에서 두 쌍이 들리고 핀 마이크 쪽에서 발화가 잡히는지 확인한다. 이 점검 도구의 카드 ID는 팀 장치 기준이며, 일반 앱은 `MIC`와 `SPEAKER` 설정을 따른다.
+
+### 4. 실행과 조작
+
+자동 시작 서비스가 실행 중이면 `systemctl --user stop pi-drowsiness`로 중지한 뒤 장치 점검이나 수동 실행을 한다. 일반 사용자로 프로젝트 루트에서 실행한다.
+
+| 명령 | 확인할 동작 |
+|---|---|
+| `./build/check keys` / `./build/check led` | 리모컨·LCD 조작 / 초록·노랑·빨강 개별 점등 |
+| `./build/check audio` | 두 USB 카드의 실제 재생·녹음 경로 대조 |
+| `./run` | **시작 / 설정** 홈. ↑↓로 이동하고 OK로 선택. 설정은 기본적으로 `~/.pi-drowsiness/mission`에 저장 |
+| `./run --check-watch` | 저장한 미션으로 실제 카메라 감시부터 시험 |
+| `./run --simulate` | 장치 없이 표준입력으로 `key 10`, `level 2` 등 상태 전이 시험 |
+
+실물 지연을 다시 측정할 때는 `./run --check-watch 2>live.log`를 실행하고, 위 환경변수를 불러온 별도 터미널에서 `python3 tools/sound_probe.py --controller-log live.log`를 위험 판정 전에 시작한다. 시험마다 새 로그를 사용한다. 자동 시작은 단위 파일의 `WorkingDirectory`·`ExecStart`를 설치 경로에 맞추고 필요한 환경변수를 지정한 뒤 `systemctl --user enable --now "$PWD/deploy/pi-drowsiness.service"`로 등록한다. [사용자 서비스](deploy/pi-drowsiness.service)
+
+## 개발 중 해결한 문제와 한계
+
+| 관찰한 문제 | 원인과 해결 | 확인한 결과 |
+|---|---|---|
+| 위험 음원은 들렸지만 주의음이 생략됨 | 실제 두 회차에서 최초 유효 관측 시점에 이미 감김률이 약 93%, 99%였다. 위험을 확정한 채 주의를 먼저 표시하고, 매 회차 그 타이머를 초기화했다. | 최신 버전 연속 두 회차에서 독립 마이크가 주의음을 두 번씩 검출했다. |
+| 음성 미션 중 영상 추론이 계속됨 | 이전 제어기는 미션 중에도 영상 출력을 계속 받았다. 경보를 먼저 내고 영상 프로세스를 비차단 방식으로 종료하도록 바꿨다. | 이전 코드는 합성 위험 입력 뒤에도 실제 카메라 추론이 2초간 50회 더 발생했다. 변경 후 실물 음성 시험에서는 정답 전까지 영상 프로세스가 다시 뜨지 않았다. |
+| 녹음 안내와 마이크 준비 시점이 다름 | 프로세스를 띄운 시점에는 입력 샘플이 없을 수 있다. 첫 PCM 블록을 보관한 뒤에만 LCD를 ‘녹음 중’으로 바꾸고, 전사보다 먼저 녹음 종료를 통지했다. | 실물 음향 시험에서 표시 직후 재생한 `water`의 첫 120 ms 파형이 녹음에서 확인됐다. 사람의 `hello` 발화도 추가 OK 없이 인식됐다. |
+
+현재 눈 감김 임계값은 고정값이다. 사용자·안경·조명별 정답 라벨을 갖춘 시험이 없어 오경보율과 미검출률을 제시할 수 없다. 얼굴이 보이지 않는 동안은 졸음을 판정할 수 없고, 단어 전사도 발음과 주변음의 영향을 받는다. 후속 검증에서는 조건별 오경보율과 영단어 재시도율을 구하고, 마이크 위치를 고정해 최신 위험 음원의 종단 지연을 다시 측정할 필요가 있다.
+
+## 팀원과 역할
+
+| 팀원 | 담당한 작업 |
+|---|---|
+| 정선우 (`tjsdn`) | 카메라·Face Landmarker 눈 상태 추출과 파이프 송신 시제품, 스피커 제어 시제품 |
+| 구근호 (`geunho`) | USB 마이크 녹음과 로컬 Whisper 호출, 음성 미션 시제품 |
+| 박성민 (`psm`) | IR 숫자·방향키 매핑과 곱셈 퀴즈, 팀 얼굴 모델 및 최종 위험 음원 제공 |
+| 정지유 (통합) | 최종 배선, C 제어기와 공용 LCD 메뉴, 영상·음성·장치 통합, Pi 실물 시험 |
+
+## 데모 영상
+
+**촬영·업로드 예정.** 제출용 2분 이내 영상의 예정 위치는 이 브랜치의 `demo/pi5-drowsiness.mp4`다. 현재 확인된 영상 링크는 없다.
+
+| 영상 구간 | 촬영할 장면 |
+|---|---|
+| 0:00–0:15 | Pi, 카메라, PILLAR 스피커와 독립 마이크를 한 화면에 보이고 리모컨으로 수학 미션을 선택한다. |
+| 0:15–0:50 | 얼굴을 비춘 뒤 눈을 감는다. 노란 LED와 삐삑 → 빨간 LED와 팀 음원을 담는다. 수학 오답으로 경보가 유지되고 정답으로 재감시하는 모습을 보인다. |
+| 0:50–1:40 | 설정에서 음성으로 바꾸고 다시 위험을 유발한다. OK 후 ‘녹음 중’ 표시, 녹음 중 스피커 정지, 녹음 직후 경보 복귀를 화면과 소리로 담는다. 틀린 단어 뒤 다시 녹음해 맞힌다. |
+| 1:40–1:55 | 정답 뒤 감시가 다시 시작되는 화면과 얼굴을 치웠을 때 ‘얼굴 없음’ 표시로 마무리한다. |

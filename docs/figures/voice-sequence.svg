@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="716" viewBox="0 0 960 716" role="img" aria-labelledby="title" xml:lang="ko">
+  <title id="title">음성 미션의 동기화</title>
+  <defs>
+    <marker id="teal" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L8 4 L0 8 Z" fill="#006c69"/></marker>
+    <marker id="blue" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L8 4 L0 8 Z" fill="#265882"/></marker>
+  </defs>
+  <rect width="960" height="716" fill="#fff"/>
+  <g font-family="Noto Sans CJK KR, Malgun Gothic, Apple SD Gothic Neo, sans-serif">
+    <text x="22" y="43" font-size="30" font-weight="700" fill="#182b39" text-anchor="start">음성 미션의 동기화</text>
+    <rect x="6" y="68" width="188" height="48" rx="4" fill="#f5f8fa" stroke="#afbec6" stroke-width="1.5"/>
+    <text x="100" y="100" font-size="20" font-weight="700" fill="#182b39" text-anchor="middle">리모컨 · 출력 장치</text>
+    <path d="M100 117 V692" stroke="#afbec6" stroke-dasharray="5 6" stroke-width="1.4"/>
+    <rect x="251" y="68" width="188" height="48" rx="4" fill="#eef7f6" stroke="#006c69" stroke-width="1.5"/>
+    <text x="345" y="100" font-size="20" font-weight="700" fill="#182b39" text-anchor="middle">C 제어기</text>
+    <path d="M345 117 V692" stroke="#afbec6" stroke-dasharray="5 6" stroke-width="1.4"/>
+    <rect x="513" y="68" width="188" height="48" rx="4" fill="#f5f8fa" stroke="#afbec6" stroke-width="1.5"/>
+    <text x="607" y="100" font-size="20" font-weight="700" fill="#182b39" text-anchor="middle">C 음성 프로세스</text>
+    <path d="M607 117 V692" stroke="#afbec6" stroke-dasharray="5 6" stroke-width="1.4"/>
+    <rect x="759" y="68" width="188" height="48" rx="4" fill="#f5f8fa" stroke="#afbec6" stroke-width="1.5"/>
+    <text x="853" y="100" font-size="20" font-weight="700" fill="#182b39" text-anchor="middle">로컬 Whisper</text>
+    <path d="M853 117 V692" stroke="#afbec6" stroke-dasharray="5 6" stroke-width="1.4"/>
+    <path d="M345 157 H100" fill="none" stroke="#006c69" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#teal)"/>
+    <text x="222.5" y="149" font-size="19" font-weight="600" fill="#006c69" text-anchor="middle">위험 경보 · 단어 표시</text>
+    <path d="M100 202 H345" fill="none" stroke="#006c69" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#teal)"/>
+    <text x="222.5" y="194" font-size="19" font-weight="600" fill="#006c69" text-anchor="middle">리모컨 OK</text>
+    <path d="M345 247 H100" fill="none" stroke="#006c69" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#teal)"/>
+    <text x="222.5" y="239" font-size="19" font-weight="600" fill="#006c69" text-anchor="middle">스피커 정지</text>
+    <path d="M345 275 H607" fill="none" stroke="#006c69" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#teal)"/>
+    <text x="476.0" y="267" font-size="19" font-weight="600" fill="#006c69" text-anchor="middle">녹음 시작</text>
+    <text x="625" y="306" font-size="17" font-weight="600" fill="#425663" text-anchor="start">첫 PCM 20 ms 확보</text>
+    <path d="M607 341 H345" fill="none" stroke="#265882" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#blue)"/>
+    <text x="476.0" y="333" font-size="19" font-weight="600" fill="#265882" text-anchor="middle">recording</text>
+    <path d="M345 371 H100" fill="none" stroke="#006c69" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#teal)"/>
+    <text x="222.5" y="363" font-size="19" font-weight="600" fill="#006c69" text-anchor="middle">LCD에 ‘녹음 중’</text>
+    <text x="625" y="396" font-size="17" font-weight="600" fill="#425663" text-anchor="start">3초 녹음 완료</text>
+    <path d="M607 430 H345" fill="none" stroke="#265882" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#blue)"/>
+    <text x="476.0" y="422" font-size="19" font-weight="600" fill="#265882" text-anchor="middle">recorded</text>
+    <path d="M345 465 H100" fill="none" stroke="#006c69" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#teal)"/>
+    <text x="222.5" y="457" font-size="19" font-weight="600" fill="#006c69" text-anchor="middle">위험 음원 재개</text>
+    <path d="M607 487 H853" fill="none" stroke="#006c69" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#teal)"/>
+    <text x="730.0" y="479" font-size="19" font-weight="600" fill="#006c69" text-anchor="middle">WAV · 영어 전사</text>
+    <path d="M853 527 H607" fill="none" stroke="#265882" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#blue)"/>
+    <text x="730.0" y="519" font-size="19" font-weight="600" fill="#265882" text-anchor="middle">전사 텍스트</text>
+    <path d="M607 561 H345" fill="none" stroke="#265882" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#blue)"/>
+    <text x="476.0" y="553" font-size="19" font-weight="600" fill="#265882" text-anchor="middle">result 단어</text>
+    <rect x="21" y="579" width="918" height="111" rx="5" fill="#f1f7f7" stroke="#a9c4c3" stroke-width="1.5"/>
+    <text x="40" y="612" font-size="20" font-weight="700" fill="#006c69" text-anchor="start">정답</text>
+    <text x="147" y="612" font-size="20" font-weight="500" fill="#182b39" text-anchor="start">경보 해제 → 성공 표시 → 새 관측 창으로 감시</text>
+    <path d="M41 634 H918" stroke="#c1d2d2"/>
+    <text x="40" y="665" font-size="20" font-weight="700" fill="#006c69" text-anchor="start">오답·무음</text>
+    <text x="147" y="665" font-size="20" font-weight="500" fill="#182b39" text-anchor="start">경보 유지 → 같은 단어에서 OK로 재시도</text>
+  </g>
+</svg>
