@@ -79,6 +79,31 @@ void menu_screen(int settings, int choice, int voice)
     text(caption, 18, 204, settings ? "↑↓  이동       OK  저장" : "↑↓  이동       OK  선택", muted);
     present(frame);
 }
+void countdown_screen(const char *word, int seconds, const char *notice)
+{
+    box(0, 0, 320, 240, background);
+    int label_width = text(caption, -1, 0, "말할 단어", muted);
+    int word_width = text(headline, -1, 0, word, white);
+    int left = (320 - label_width - 12 - word_width) / 2;
+    text(caption, left, 18, "말할 단어", muted);
+    text(headline, left + label_width + 12, 9, word, white);
+
+    if (seconds >= 1 && seconds <= 3) {
+        uint16_t color = htons(RGB(255, 210, 120));
+        for (int y = 0; y < DIGIT_HEIGHT; y++) {
+            const unsigned char *row = digits_bitmap[seconds - 1][y];
+            for (int x = 0; x < DIGIT_WIDTH; x++) {
+                if (row[x / 8] & (0x80 >> (x % 8))) {
+                    frame[54 + y][(320 - DIGIT_WIDTH) / 2 + x] = color;
+                }
+            }
+        }
+    }
+    const char *hint = *notice ? notice : "잠시 후 녹음";
+    int width = text(caption, -1, 0, hint, muted);
+    text(caption, (320 - width) / 2, 207, hint, muted);
+    present(frame);
+}
 void screen(const char *title, const char *first, const char *second, const char *footer, enum Theme theme)
 {
     uint16_t accent = teal;

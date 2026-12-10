@@ -8,7 +8,7 @@
   <g font-family="Noto Sans CJK KR, Malgun Gothic, Apple SD Gothic Neo, sans-serif">
     <text x="22" y="43" font-size="30" font-weight="700" fill="#182b39" text-anchor="start">음성 미션의 동기화</text>
     <rect x="6" y="68" width="188" height="48" rx="4" fill="#f5f8fa" stroke="#afbec6" stroke-width="1.5"/>
-    <text x="100" y="100" font-size="20" font-weight="700" fill="#182b39" text-anchor="middle">리모컨 · 출력 장치</text>
+    <text x="100" y="100" font-size="20" font-weight="700" fill="#182b39" text-anchor="middle">LCD · 스피커</text>
     <path d="M100 117 V692" stroke="#afbec6" stroke-dasharray="5 6" stroke-width="1.4"/>
     <rect x="251" y="68" width="188" height="48" rx="4" fill="#eef7f6" stroke="#006c69" stroke-width="1.5"/>
     <text x="345" y="100" font-size="20" font-weight="700" fill="#182b39" text-anchor="middle">C 제어기</text>
@@ -21,8 +21,8 @@
     <path d="M853 117 V692" stroke="#afbec6" stroke-dasharray="5 6" stroke-width="1.4"/>
     <path d="M345 157 H100" fill="none" stroke="#006c69" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#teal)"/>
     <text x="222.5" y="149" font-size="19" font-weight="600" fill="#006c69" text-anchor="middle">위험 경보 · 단어 표시</text>
-    <path d="M100 202 H345" fill="none" stroke="#006c69" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#teal)"/>
-    <text x="222.5" y="194" font-size="19" font-weight="600" fill="#006c69" text-anchor="middle">리모컨 OK</text>
+    <path d="M345 202 H100" fill="none" stroke="#006c69" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#teal)"/>
+    <text x="222.5" y="194" font-size="19" font-weight="600" fill="#006c69" text-anchor="middle">자동 카운트 3 → 2 → 1</text>
     <path d="M345 247 H100" fill="none" stroke="#006c69" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#teal)"/>
     <text x="222.5" y="239" font-size="19" font-weight="600" fill="#006c69" text-anchor="middle">스피커 정지</text>
     <path d="M345 275 H607" fill="none" stroke="#006c69" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#teal)"/>
@@ -48,6 +48,6 @@
     <text x="147" y="612" font-size="20" font-weight="500" fill="#182b39" text-anchor="start">경보 해제 → 성공 표시 → 새 관측 창으로 감시</text>
     <path d="M41 634 H918" stroke="#c1d2d2"/>
     <text x="40" y="665" font-size="20" font-weight="700" fill="#006c69" text-anchor="start">오답·무음</text>
-    <text x="147" y="665" font-size="20" font-weight="500" fill="#182b39" text-anchor="start">경보 유지 → 같은 단어에서 OK로 재시도</text>
+    <text x="147" y="665" font-size="20" font-weight="500" fill="#182b39" text-anchor="start">경보 유지 → 같은 단어로 3초 후 자동 재시도</text>
   </g>
 </svg>

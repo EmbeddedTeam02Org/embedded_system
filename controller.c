@@ -16,7 +16,7 @@
 #include <time.h>
 #include <unistd.h>
 
-typedef enum { HOME, SETTINGS, WATCH, MATH, VOICE, RECORD, RECOGNIZE, SUCCESS } State;
+typedef enum { HOME, SETTINGS, WATCH, MATH, COUNTDOWN, RECORD, RECOGNIZE, SUCCESS } State;
 static State state = HOME;
 static int choice, voice_mode, level = -2, epoch, mission, attempt, a, b, last_led = -1;
 static long seq;
@@ -31,7 +31,8 @@ static int ir = -1;
 static Detection detection;
 static long retire_at, caution_since;
 static bool danger_pending;
-enum { CAUTION_MIN_MS = 1000 };
+enum { CAUTION_MIN_MS = 1000, COUNTDOWN_SECONDS = 3 };
+static int seconds_left;
 static bool recording_ready;
 static long now(void)
 {
@@ -161,6 +162,12 @@ static void solved(void)
     deadline = now() + 1000;
     logmsg("mission_solved=%d", mission);
 }
+static void voice_countdown(void)
+{
+    seconds_left = COUNTDOWN_SECONDS;
+    set_state(COUNTDOWN);
+    deadline = now() + 1000 * COUNTDOWN_SECONDS;
+}
 static void danger(void)
 {
     mission++;
@@ -170,10 +177,11 @@ static void danger(void)
     b = 1 + rand() % 9;
     static const char *words[] = {"apple", "hello", "yellow", "water"};
     word = words[rand() % 4];
-    set_state(voice_mode ? VOICE : MATH);
     if (voice_mode) {
+        voice_countdown();
         logmsg("voice word=%s", word);
     } else {
+        set_state(MATH);
         logmsg("math %d x %d", a, b);
     }
     play(true);
@@ -224,9 +232,22 @@ static void observation(const char *line)
 }
 static void retry_voice(const char *why)
 {
-    set_state(VOICE);
+    voice_countdown();
     message(why);
     alarm_at = 0;
+}
+static void start_recording(void)
+{
+    finish(&speech);
+    finish(&player);
+    attempt++;
+    recording_ready = false;
+    set_state(RECORD);
+    deadline = now() + 4500;
+    char *args[] = {"build/voice", NULL};
+    if (!sim && launch(&speech, args, 1) < 0) {
+        retry_voice("Mic error");
+    }
 }
 static void transcript(const char *s)
 {
@@ -302,17 +323,6 @@ static void key(int k)
             }
         }
         dirty = true;
-    } else if (state == VOICE && k == OK) {
-        finish(&speech);
-        finish(&player);
-        attempt++;
-        recording_ready = false;
-        set_state(RECORD);
-        deadline = now() + 4500;
-        char *args[] = {"build/voice", NULL};
-        if (!sim && launch(&speech, args, 1) < 0) {
-            retry_voice("Mic error");
-        }
     }
 }
 static void draw(void)
@@ -350,13 +360,17 @@ static void draw(void)
             foot = "←  지움       OK  제출";
         }
         break;
-    case VOICE:
+    case COUNTDOWN:
+        countdown_screen(word, seconds_left, notice);
+        logmsg("lcd=%s / %d초 후 녹음", word, seconds_left);
+        return;
     case RECORD:
     case RECOGNIZE:
         theme = ALERT;
         title = "음성 미션";
         snprintf(first, sizeof first, "%s", word);
-        snprintf(second, sizeof second, "%s", state == VOICE ? "OK   녹음 시작" : state == RECORD ? (recording_ready ? "녹음 중" : "마이크 준비 중") : "음성 인식 중");
+        snprintf(second, sizeof second, "%s", state == RECOGNIZE ? "음성 인식 중" :
+                 recording_ready ? "녹음 중" : "마이크 준비 중");
         break;
     case SUCCESS:
         theme = CALM;
@@ -386,6 +400,17 @@ static void tick(void)
     if (notice[0] && t >= notice_until) {
         notice[0] = 0;
         dirty = true;
+    }
+    if (state == COUNTDOWN) {
+        if (t >= deadline) {
+            start_recording();
+        } else {
+            int remaining = (int)((deadline - t + 999) / 1000);
+            if (remaining < seconds_left) {
+                seconds_left = remaining;
+                dirty = true;
+            }
+        }
     }
     if ((state == RECORD || state == RECOGNIZE) && t >= deadline) {
         finish(&speech);

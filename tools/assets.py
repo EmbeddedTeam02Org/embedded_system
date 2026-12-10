@@ -27,6 +27,26 @@ with (out/"glyphs.h").open("w") as f:
             rows = [sum(int(im.getpixel((x,y))) << x for x in range(32)) for y in range(32)]
             print("{%d,%d,{%s}}," % (ord(char), round(font.getlength(char)), ",".join(map(str,rows))), file=f)
         print("};", file=f)
+    # Three large numerals for the 320 x 240 countdown. Pack each row MSB first.
+    width, height = 120, 140
+    font = ImageFont.truetype(str(font_file), 192, index=font_index)
+    print(f"enum {{ DIGIT_WIDTH = {width}, DIGIT_HEIGHT = {height} }};", file=f)
+    print("static const unsigned char digits_bitmap[3][DIGIT_HEIGHT][DIGIT_WIDTH/8] = {", file=f)
+    for digit in "123":
+        left, top, right, bottom = font.getbbox(digit)
+        glyph = Image.new("L", (right-left, bottom-top))
+        ImageDraw.Draw(glyph).text((-left, -top), digit, fill=255, font=font)
+        glyph = glyph.crop(glyph.getbbox())
+        scale = min(width/glyph.width, height/glyph.height)
+        glyph = glyph.resize((round(glyph.width*scale), round(glyph.height*scale)), Image.Resampling.LANCZOS)
+        canvas = Image.new("L", (width, height))
+        canvas.paste(glyph, ((width-glyph.width)//2, (height-glyph.height)//2))
+        data = canvas.point(lambda value: 255 if value >= 128 else 0, mode="1").tobytes()
+        print("{", file=f)
+        for i in range(0, len(data), width//8):
+            print("{" + ",".join(map(str, data[i:i+width//8])) + "},", file=f)
+        print("},", file=f)
+    print("};", file=f)
 with wave.open(str(out/"warn.wav"), "wb") as w:
     w.setparams((1, 2, 48000, 0, "NONE", ""))
     for i in range(int(.52 * 48000)):

@@ -10,6 +10,10 @@ int remote_key(int fd) {
 }
 void leds(int mask) { fprintf(stderr,"fixture led=%d\n",mask); }
 void menu_screen(int settings,int choice,int voice) { (void)settings;(void)choice;(void)voice; }
+void countdown_screen(const char *word, int seconds, const char *notice) {
+    (void)notice;
+    fprintf(stderr,"fixture countdown=%s %d\n",word,seconds);
+}
 void screen(const char *title,const char *first,const char *second,const char *footer,enum Theme theme) {
     (void)title;(void)second;(void)footer;(void)theme;
     fprintf(stderr,"fixture display=%s\n",first);

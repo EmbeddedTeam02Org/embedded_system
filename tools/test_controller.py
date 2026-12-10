@@ -29,8 +29,8 @@ with tempfile.TemporaryDirectory() as folder:
         assert cycle.index("play_request=warn") < cycle.index("play_request=danger") < cycle.index("mission_solved=")
     assert "state=2 epoch=3" in repeated
     voice=simulate(folder,["key 14","key 10","key 14","key 10","key 10","level 2","key 11","level -2",1.1,
-             "key 10","key 10","result apple","recording","recorded","result silence","key 10",4.6,
-             "recorded","correct","key 10","recording","recorded","correct",1.1])
+             "key 10","key 10","result apple",3.1,"recording","recorded","result silence",3.1,4.6,
+             "recorded","correct",3.1,"recording","recorded","correct",1.1])
     assert voice.count("play_request=warn")==1 and voice.index("play_request=warn") < voice.index("play_request=danger")
     assert "saved=voice" in voice and voice.count("state=5 ")==3
     assert voice.count("mission_solved=")==1 and "state=2 epoch=2" in voice

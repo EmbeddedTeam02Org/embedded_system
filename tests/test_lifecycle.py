@@ -48,11 +48,17 @@ while True: time.sleep(1)
             assert text.index("lcd=",text.index("fixture led=4",danger)) < text.index("vision_stop pid=")
             camera_pid=int(text.split("vision_stop pid=")[1].splitlines()[0])
             assert not Path(f"/proc/{camera_pid}").exists()
-            p.stdin.write(bytes([10,10,10]));p.stdin.flush()
-            text=wait_for("state=4 epoch=1 mission=1 attempt=1",6)
+            # Only the home screen received OK. Capture and retries must be automatic.
+            text=wait_for("state=4 epoch=1 mission=1 attempt=1",9)
+            assert text.index("3초 후 녹음") < text.index("2초 후 녹음") < text.index("1초 후 녹음") < text.index("state=5 ")
+            start_ms = int(next(line.split()[0] for line in text.splitlines() if "state=4 epoch=1 mission=1 attempt=0" in line))
+            capture_ms = int(next(line.split()[0] for line in text.splitlines() if "state=5 " in line))
+            assert capture_ms - start_ms >= 3000
+            assert text.count("fixture countdown=") >= 3
+            assert text.count("key=10")==1
             assert text.count("state=5 ")==1
             assert text.count("play_request=danger",text.index("state=4 epoch=1 mission=1 attempt=1")) >= 1
         finally:
             p.send_signal(signal.SIGTERM)
             p.wait(timeout=3)
-print("First no-face LCD, alarm before camera teardown, hung camera reap, duplicate OK and stalled capture recovery passed")
+print("First no-face LCD, alarm before camera teardown, hung camera reap, automatic 3-2-1 capture and stalled capture recovery passed")
