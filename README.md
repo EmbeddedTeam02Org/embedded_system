@@ -4,7 +4,7 @@
 
 ## 빌드와 장치
 
-Pi 5, Debian 13 arm64 기준 빌드 패키지는 build-essential, linux-libc-dev, python3, python3-pil, fonts-noto-cjk다. fonts-noto-cjk-extra가 있으면 기존 Medium.ttc를 사용하고 기본 패키지만 있으면 Regular.ttc를 선택한다. 다른 한글 폰트는 빌드할 때 LCD_FONT와 LCD_FONT_INDEX로 지정할 수 있다.
+Pi 5, Debian 13 arm64 기준 빌드 패키지는 build-essential, linux-libc-dev, python3, python3-pil, fonts-noto-cjk, ffmpeg다. fonts-noto-cjk-extra가 있으면 기존 Medium.ttc를 사용하고 기본 패키지만 있으면 Regular.ttc를 선택한다. 다른 한글 폰트는 빌드할 때 LCD_FONT와 LCD_FONT_INDEX로 지정할 수 있다.
 
 새 클론에서 해당 브랜치를 체크아웃한 뒤 프로젝트 루트에서 다음을 실행한다.
 
@@ -34,7 +34,7 @@ settings.env의 기본값은 검증한 Pi의 값이다. 실행 전에 VISION_PY,
 
 ## 구조
 
-C가 GPIO23 커널 수신기의 LIRC scancode 모드를 사용한다. NEC repeat 플래그로 길게 누름을 거르고 별개 프레임은 같은 숫자도 연속 허용한다. psm의 키 표·숫자 편집과 곱셈, tjsdn의 FaceLandmarker blendshape 옵션과 speakerController의 소유 PID 종료, geunho의 arecord/whisper-cli 호출을 현재 배선에 맞게 통합했다. 스피커 경보는 쉘 반복 대신 명시한 PCM 장치로 짧은 WAV를 재생한다. 부저와 TTS는 쓰지 않는다.
+C가 GPIO23 커널 수신기의 LIRC scancode 모드를 사용한다. NEC repeat 플래그로 길게 누름을 거르고 별개 프레임은 같은 숫자도 연속 허용한다. psm의 키 표·숫자 편집과 곱셈, tjsdn의 FaceLandmarker blendshape 옵션과 speakerController의 소유 PID 종료, geunho의 arecord/whisper-cli 호출을 현재 배선에 맞게 통합했다. 주의 단계는 짧은 단발음을, 위험 단계는 팀 psm 브랜치의 후보1.mp3(assets/danger.mp3)를 PILLAR로 재생한다. 빌드 시 앞 무음 615ms를 잘라내고 음량을 원본 대비 12dB 낮춘 WAV를 만든다. 위험이 계속되면 곡이 끝날 때마다 반복하며 음성 녹음 종료 시 곡 처음부터 재생한다. 부저와 TTS는 쓰지 않는다.
 
 영상 Python은 Picamera2 BGR888(배열 순서 RGB)와 Face Landmarker VIDEO 추론을 맡는다. 프레임마다 순번, 센서 시각과 추론 완료 시각(CLOCK_BOOTTIME ms), 얼굴 여부와 양쪽 눈 점수를 파이프로 보낸다. C의 detection.c가 10초 이동 창 안의 유효 구간과 양쪽 눈이 0.35 이상 감겼던 시간을 합산한다. 500ms를 초과한 간격과 얼굴 누락은 제외하고, 유효 5초 이후 30%/60%로 주의·위험을 판정한다. 첫 미감지 프레임도 LCD를 갱신한다.
 
@@ -46,4 +46,4 @@ C가 GPIO23 커널 수신기의 LIRC scancode 모드를 사용한다. NEC repeat
 
 설치 폴더를 옮긴 경우 사용자 서비스의 WorkingDirectory와 ExecStart를 새 절대경로로 맞춘다. 환경변수 덮어쓰기는 같은 서비스의 Environment 항목에도 적용된다.
 
-실물 지연 시험은 다른 마이크 사용 프로세스를 닫고 `./run --check-watch 2>live.log`로 기록한다. 별도 터미널에서 `(set -a; . ./settings.env; python3 tools/sound_probe.py --controller-log live.log)`를 위험 판정 전에 실행한다. 로그는 매 시험 새 파일을 쓴다. 550/900 Hz 검출 시각과 C의 level 전이·play_request 시각을 비교한다. 위험음 검출 또는 최초 요청 뒤 600ms가 지나면 측정기가 마이크를 반납한다. 파이프라인 지연과 20ms 분석 블록을 포함한 근사치다.
+실물 지연 시험은 다른 마이크 사용 프로세스를 닫고 `./run --check-watch 2>live.log`로 기록한다. 별도 터미널에서 `(set -a; . ./settings.env; python3 tools/sound_probe.py --controller-log live.log)`를 위험 판정 전에 실행한다. 로그는 매 시험 새 파일을 쓴다. 주의음은 550Hz, 위험 음원은 재생용 WAV 첫 120ms와 녹음 파형의 정규화 상관으로 검출한다. 해당 시각과 C의 level 전이·play_request 시각을 비교한다. 위험음 검출 또는 최초 위험 요청 뒤 600ms 안의 시작 파형 비교를 마치면 측정기가 마이크를 반납한다. 파이프라인 지연과 20ms 분석 블록을 포함한 근사치다.
