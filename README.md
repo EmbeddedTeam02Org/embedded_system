@@ -3,7 +3,11 @@
 <p align="center">Real-Time Eye Monitoring with Math and Voice Challenges on Raspberry Pi 5</p>
 
 <p align="center">
-  <img src="docs/figures/stack.svg" width="480" alt="Raspberry Pi 5 · C / Python · MediaPipe · whisper.cpp">
+  <img src="https://img.shields.io/badge/Raspberry%20Pi%205-112B3C?style=for-the-badge&amp;logo=raspberrypi&amp;logoColor=67E2CF" alt="Raspberry Pi 5" />
+  <img src="https://img.shields.io/badge/C-112B3C?style=for-the-badge&amp;logo=c&amp;logoColor=67E2CF" alt="C" />
+  <img src="https://img.shields.io/badge/Python-112B3C?style=for-the-badge&amp;logo=python&amp;logoColor=67E2CF" alt="Python" />
+  <img src="https://img.shields.io/badge/MediaPipe-112B3C?style=for-the-badge&amp;logo=mediapipe&amp;logoColor=67E2CF" alt="MediaPipe" />
+  <img src="https://img.shields.io/badge/whisper.cpp-112B3C?style=for-the-badge&amp;logo=cplusplus&amp;logoColor=67E2CF" alt="whisper.cpp" />
 </p>
 
 <p align="center">
