@@ -1,10 +1,16 @@
-# 라즈베리파이 5 졸음 경보 장치
+<h1 align="center">On-Device Drowsiness Detection System</h1>
 
-라즈베리파이 5가 카메라 영상에서 눈 감김을 판정하고, 위험 단계에서는 미리 선택한 수학 또는 음성 미션을 통과할 때까지 경보를 유지합니다.
+<p align="center">Real-Time Eye Monitoring with Math and Voice Challenges on Raspberry Pi 5</p>
 
-![LCD 화면 세 가지. 시작 메뉴, 리모컨으로 답하는 곱셈 문제, hello를 말하기 전의 카운트다운](docs/figures/lcd-screens.png)
+<p align="center">
+  <img src="docs/figures/stack.svg" width="480" alt="Raspberry Pi 5 · C / Python · MediaPipe · whisper.cpp">
+</p>
 
-책상 앞에서 리모컨으로 **수학**과 **음성** 중 하나를 고르고 감시를 시작합니다. 눈을 오래 감으면 노란불이 깜빡이고 스피커에서 짧은 경고음이 두 번 울립니다. 위험 단계에 이르면 빨간불과 함께 경보 음악이 나옵니다. 수학을 골랐다면 리모컨으로 답을 입력하고, 음성을 골랐다면 카운트다운 뒤 화면의 단어를 말합니다. 정답을 맞히면 경보가 꺼지고 새 감시가 시작됩니다.
+<p align="center">
+  <img src="docs/figures/lcd-screens.png" width="984" alt="시작 메뉴, 수학 미션, 음성 미션 카운트다운">
+</p>
+
+라즈베리파이 5가 최근 10초 동안 얼굴이 보인 시간 중 양쪽 눈을 감은 비율을 계산합니다. 위험 단계에 들어서면 눈을 다시 떠도 경보가 이어지며, 리모컨으로 곱셈 문제를 풀거나 화면에 표시된 영단어를 정확히 말하면 경보가 해제됩니다.
 
 실제 카메라 시험에서 감시 속도는 **24.59~25.00 FPS**였고, 수학과 음성 미션을 각각 두 번 완주했습니다(시험 버전 `32013e9`).
 
